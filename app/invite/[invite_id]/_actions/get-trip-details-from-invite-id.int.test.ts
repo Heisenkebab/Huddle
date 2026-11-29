@@ -6,6 +6,7 @@ import {
   cleanUp,
   createTestTrip,
   createTestUser,
+  inDays,
   TEST_PASSWORD,
   TEST_TRIP,
   TestUser,
@@ -15,10 +16,6 @@ import { signInAs, signOut } from "@/test/integration/session";
 import { getTripDetailsFromInviteId } from "./get-trip-details-from-invite-id";
 
 const admin = createAdminClient();
-
-function inDays(days: number) {
-  return new Date(Date.now() + days * 24 * 60 * 60 * 1000).toISOString();
-}
 
 // Creates an invite for a trip and returns its public invite_id. ending_at
 // defaults to the DB's (now + 7 days) unless overridden.

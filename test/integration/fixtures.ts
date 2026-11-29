@@ -80,3 +80,8 @@ export async function cleanUp(tripIds: string[], users: TestUser[]) {
     await admin.auth.admin.deleteUser(user.userId);
   }
 }
+
+// ISO timestamp the given number of days from now; negative for the past
+export function inDays(days: number) {
+  return new Date(Date.now() + days * 24 * 60 * 60 * 1000).toISOString();
+}
