@@ -275,7 +275,7 @@ describe("account created by the server", () => {
 });
 
 describe("creating a trip", () => {
-  test.todo("anonymous guest is blocked by RLS", async () => {
+  test("anonymous guest is blocked by RLS", async () => {
     const { client, profileId } = await createAnonymousUserAndJoinTrip();
 
     const { error: tripError } = await client.from("trip").insert({
@@ -287,26 +287,29 @@ describe("creating a trip", () => {
 
     expect(tripError?.code).toBe("42501");
   });
-  test.todo(
-    "guest who upgraded via updateUser directly is still blocked",
-    async () => {
-      const { client, profileId } = await createAnonymousUserAndJoinTrip();
+  test("guest who upgraded via updateUser directly is still blocked", async () => {
+    const { client, profileId } = await createAnonymousUserAndJoinTrip();
 
-      const { error } = await client.auth.updateUser({
-        email: uniqueEmail(),
-      });
+    const { error } = await client.auth.updateUser({
+      email: uniqueEmail(),
+    });
 
-      expect(error).toBe(null);
+    expect(error).toBe(null);
 
-      const { error: tripError } = await client.from("trip").insert({
-        owner_id: profileId,
-        name: "Demo Trip",
-        start_date: "2026-07-01",
-        end_date: "2026-09-01",
-      });
-      expect(tripError?.code).toBe("42501");
-    },
-  );
+    // Until then the token still says is_anonymous, which is blocked anyway
+    const { data: refreshed, error: refreshError } =
+      await client.auth.refreshSession();
+    expect(refreshError).toBe(null);
+    expect(refreshed.user?.is_anonymous).toBe(false);
+
+    const { error: tripError } = await client.from("trip").insert({
+      owner_id: profileId,
+      name: "Demo Trip",
+      start_date: "2026-07-01",
+      end_date: "2026-09-01",
+    });
+    expect(tripError?.code).toBe("42501");
+  });
 });
 
 describe("securing a guest account", () => {
