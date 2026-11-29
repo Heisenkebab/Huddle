@@ -61,6 +61,8 @@ export async function seedTripWithInvite(
     email: ownerEmail,
     password: "password123",
     email_confirm: true,
+    // Same flag the server sets, marks a full account
+    app_metadata: { created_by_server: true },
   });
   if (userError) throw userError;
 
@@ -140,6 +142,8 @@ export async function createUser(): Promise<TestUser> {
     email,
     password: TEST_PASSWORD,
     email_confirm: true,
+    // Same flag the server sets, marks a full account
+    app_metadata: { created_by_server: true },
   });
   if (error) throw error;
   return { userId: data.user.id, email };

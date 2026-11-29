@@ -38,6 +38,7 @@ let guest: TestUser;
 let outsider: TestUser;
 let tripId: string;
 let itemId: string;
+let inviteId: string;
 // Trips created through the API during the tests, cleaned up at the end
 const createdTripIds: string[] = [];
 // Guest who joined the trip through an anonymous sign-in
@@ -61,9 +62,11 @@ beforeAll(async () => {
   await admin
     .from("shopping_list_history")
     .insert({ shopping_list_item_id: itemId, unit: Unit.LITER, amount: 2 });
-  await admin
+  inviteId = crypto.randomUUID();
+  const { error: inviteError } = await admin
     .from("trip_invite")
-    .insert({ trip_id: tripId, invite_id: crypto.randomUUID() });
+    .insert({ trip_id: tripId, invite_id: inviteId });
+  if (inviteError) throw inviteError;
 });
 
 afterEach(() => {
@@ -400,7 +403,7 @@ describe("guest", () => {
 
 describe("anonymous guest", () => {
   beforeAll(async () => {
-    const session = await signInAnonymously();
+    const session = await signInAnonymously(inviteId);
     anonymousToken = session.accessToken;
 
     // Creating their own profile goes through RLS, so this also tests the

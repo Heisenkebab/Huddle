@@ -1,0 +1,86 @@
+-- Accounts can only be created with a valid invite (anonymous guests) or by the
+-- server (everyone else).
+
+-- Called by Supabase Auth before it inserts into auth.users; returning an error
+-- rejects the sign-up. Enabled in config.toml ([auth.hook.before_user_created]);
+-- on a hosted project it has to be enabled under Authentication -> Hooks.
+-- SECURITY DEFINER because supabase_auth_admin can't read trip_invite.
+CREATE OR REPLACE FUNCTION public.before_user_created(event jsonb)
+RETURNS jsonb
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+DECLARE
+  v_user      jsonb := event -> 'user';
+  v_invite_id text  := v_user -> 'user_metadata' ->> 'invite_id';
+BEGIN
+  IF coalesce((v_user ->> 'is_anonymous')::boolean, false) THEN
+    -- The client picks invite_id, so it may not be a uuid. In a CASE, as AND
+    -- doesn't guarantee that the check runs before the cast.
+    IF EXISTS (
+      SELECT 1
+      FROM public.trip_invite
+      WHERE invite_id = CASE
+          WHEN pg_catalog.pg_input_is_valid(v_invite_id, 'uuid')
+          THEN v_invite_id::uuid
+        END
+        AND ending_at > now()
+        AND revoked_at IS NULL
+    ) THEN
+      RETURN '{}'::jsonb;
+    END IF;
+
+    -- Same key as the hint of join_trip; joinTrip() passes it on to the UI
+    RETURN jsonb_build_object('error', jsonb_build_object(
+      'http_code', 403,
+      'message', 'invite_invalid'
+    ));
+  END IF;
+
+  -- auth.admin.createUser() doesn't run this hook at all, but the flag is also
+  -- what is_created_by_server() checks. Only the secret key can set
+  -- app_metadata. Never check user_metadata here: it is whatever the client
+  -- passes as options.data.
+  IF v_user -> 'app_metadata' -> 'created_by_server' = 'true'::jsonb THEN
+    RETURN '{}'::jsonb;
+  END IF;
+
+  RETURN jsonb_build_object('error', jsonb_build_object(
+    'http_code', 403,
+    'message', 'signup_not_allowed'
+  ));
+END;
+$$;
+
+-- Through the API it would tell anyone whether an invite is valid
+REVOKE EXECUTE ON FUNCTION public.before_user_created(jsonb)
+  FROM PUBLIC, anon, authenticated;
+GRANT USAGE ON SCHEMA public TO supabase_auth_admin;
+GRANT EXECUTE ON FUNCTION public.before_user_created(jsonb)
+  TO supabase_auth_admin;
+
+-- The hook doesn't run when a guest adds an email with updateUser(), which also
+-- makes them no longer anonymous. So being a full user depends on the flag only
+-- the server can set, not just on is_anonymous.
+CREATE OR REPLACE FUNCTION public.is_created_by_server()
+RETURNS boolean
+LANGUAGE sql
+STABLE
+SET search_path = ''
+AS $$
+  SELECT coalesce(
+    auth.jwt() -> 'app_metadata' -> 'created_by_server' = 'true'::jsonb,
+    false
+  );
+$$;
+
+-- Guests, upgraded or not, can only join trips
+ALTER POLICY "users create trips they own"
+  ON public.trip
+  WITH CHECK (
+    owner_id = public.current_profile_id()
+    AND NOT public.is_anonymous_user()
+    AND public.is_created_by_server()
+  );

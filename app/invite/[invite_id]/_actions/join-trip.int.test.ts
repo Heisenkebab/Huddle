@@ -103,7 +103,7 @@ describe("joinTrip", () => {
 
   // Anonymous users have no email/profile up front; cleanUp only needs userId
   async function signInAsNewAnonymousUser() {
-    const { userId } = await signInAnonymously();
+    const { userId } = await signInAnonymously(inviteId);
     users.push({ userId, profileId: "", email: "" });
     return userId;
   }

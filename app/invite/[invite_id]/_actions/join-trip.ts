@@ -40,7 +40,13 @@ export async function joinTrip(
           },
         },
       });
-      if (signInError) throw signInError;
+      if (signInError) {
+        // The before-user-created hook rejects invalid invites with this key
+        if (signInError.message === "invite_invalid") {
+          return { success: false, error: signInError.message };
+        }
+        throw signInError;
+      }
     }
 
     // Invite check, profile and guest_trip insert run in one transaction
