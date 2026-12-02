@@ -32,6 +32,16 @@ The schema lives in `supabase/migrations/`. Pick one of the options below.
      npx supabase link --project-ref <your-project-ref>
      npx supabase db push
      ```
+3. Turn on the hook that blocks sign-ups without a valid invite. Locally `supabase/config.toml` does this, but a hosted project needs it set by hand: go to **Authentication → Hooks → Add hook → Before User Created**, pick **Postgres**, and choose `public.before_user_created`. (Don't use `supabase config push` for this: it would also copy the local-only settings such as `site_url` to the hosted project.)
+
+   To check that it's on, try an anonymous sign-up without an invite. It must fail with `403` and `"msg":"invite_invalid"`:
+
+   ```bash
+   curl -s -X POST "<your-project-url>/auth/v1/signup" \
+     -H "apikey: <your-publishable-key>" -H "Content-Type: application/json" -d '{}'
+   ```
+
+   If it returns a session instead, the hook is off. Delete the anonymous user that call just created (**Authentication → Users**) and turn the hook on.
 
 **Option B: local Supabase (Docker)**
 

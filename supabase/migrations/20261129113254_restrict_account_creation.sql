@@ -3,7 +3,8 @@
 
 -- Called by Supabase Auth before it inserts into auth.users; returning an error
 -- rejects the sign-up. Enabled in config.toml ([auth.hook.before_user_created]);
--- on a hosted project it has to be enabled under Authentication -> Hooks.
+-- on a hosted project it has to be enabled under Authentication -> Hooks (see
+-- the README for the steps and a check).
 -- SECURITY DEFINER because supabase_auth_admin can't read trip_invite.
 CREATE OR REPLACE FUNCTION public.before_user_created(event jsonb)
 RETURNS jsonb
