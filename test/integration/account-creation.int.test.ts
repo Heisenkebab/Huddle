@@ -28,7 +28,7 @@ import {
   TEST_TRIP,
   TestUser,
 } from "./fixtures";
-import { signOut } from "./session";
+import { signInAnonymouslyWith, signOut } from "./session";
 
 const admin = createAdminClient();
 
@@ -72,12 +72,8 @@ function expectReject({ data, error }: AuthResponse, message: string) {
   expect(data.user).toBe(null);
 }
 
-async function signInAnonymously(inviteId?: string) {
-  return track(
-    await createPublicClient().auth.signInAnonymously(
-      inviteId ? { options: { data: { invite_id: inviteId } } } : undefined,
-    ),
-  );
+async function trySignInAnonymously(inviteId?: string) {
+  return track(await signInAnonymouslyWith(createPublicClient(), inviteId));
 }
 
 async function signUp(data?: Record<string, unknown>) {
@@ -94,9 +90,7 @@ async function signUp(data?: Record<string, unknown>) {
 async function createAnonymousUserAndJoinTrip() {
   const client = createPublicClient();
   const { data: signInData, error: signInError } = track(
-    await client.auth.signInAnonymously({
-      options: { data: { invite_id: inviteId } },
-    }),
+    await signInAnonymouslyWith(client, inviteId),
   );
   expect(signInError).toBe(null);
   assert(signInData.user, "User Data missing");
@@ -170,23 +164,23 @@ afterAll(async () => {
 // runs the hook and passes its answer on.
 describe("anonymous sign-in", () => {
   test("without invite token is rejected", async () => {
-    expectReject(await signInAnonymously(), "invite_invalid");
+    expectReject(await trySignInAnonymously(), "invite_invalid");
   });
   test("with made-up invite token is rejected", async () => {
-    expectReject(await signInAnonymously(randomUUID()), "invite_invalid");
+    expectReject(await trySignInAnonymously(randomUUID()), "invite_invalid");
   });
   test("with an invite token that is not a uuid is rejected", async () => {
-    expectReject(await signInAnonymously("not-a-uuid"), "invite_invalid");
+    expectReject(await trySignInAnonymously("not-a-uuid"), "invite_invalid");
   });
   test("with expired invite token is rejected", async () => {
     const expiredInviteId = await createTestInvite(tripId, {
       endingAt: inDays(-1),
     });
 
-    expectReject(await signInAnonymously(expiredInviteId), "invite_invalid");
+    expectReject(await trySignInAnonymously(expiredInviteId), "invite_invalid");
   });
   test("with valid invite token succeeds", async () => {
-    const { data, error } = await signInAnonymously(inviteId);
+    const { data, error } = await trySignInAnonymously(inviteId);
 
     expect(error).toBe(null);
     expect(data.user?.is_anonymous).toBe(true);
