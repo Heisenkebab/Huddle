@@ -8,7 +8,6 @@ import {
   afterEach,
   assert,
   beforeAll,
-  beforeEach,
   describe,
   expect,
   inject,
@@ -22,6 +21,7 @@ import { Database } from "@/types/database.types";
 import { createAdminClient } from "./admin-client";
 import {
   cleanUp,
+  createTestInvite,
   createTestTrip,
   createTestUser,
   inDays,
@@ -53,36 +53,6 @@ function createPublicClient() {
   );
 }
 
-async function createInvite({
-  endingAt,
-  revoked = false,
-}: { endingAt?: string; revoked?: boolean } = {}) {
-  const { data, error } = await admin
-    .from("trip_invite")
-    .insert({
-      trip_id: tripId,
-      ...(endingAt ? { ending_at: endingAt } : {}),
-      ...(revoked ? { revoked_at: new Date().toISOString() } : {}),
-    })
-    .select("invite_id")
-    .single();
-  if (error) throw error;
-  return data.invite_id as string;
-}
-
-// Rejected sign-ups must not leave a row in auth.users
-async function userExistsWithEmail(email: string) {
-  const { data, error } = await admin.auth.admin.listUsers({ perPage: 1000 });
-  if (error) throw error;
-  return data.users.some((user) => user.email === email);
-}
-
-async function anonymousUserCount() {
-  const { data, error } = await admin.auth.admin.listUsers({ perPage: 1000 });
-  if (error) throw error;
-  return data.users.filter((user) => user.is_anonymous).length;
-}
-
 function uniqueEmail() {
   return `${randomUUID()}@huddle.test`;
 }
@@ -94,8 +64,11 @@ function track(response: AuthResponse) {
   return response;
 }
 
-function expectReject({ data, error }: AuthResponse) {
-  expect(error).not.toBe(null);
+// A rejected sign-up gets the hook's message, which joinTrip() passes on to the
+// UI. When the before-user-created hook returns an error, Supabase Auth doesn't
+// create the user, so auth.users isn't checked.
+function expectReject({ data, error }: AuthResponse, message: string) {
+  expect(error?.message).toBe(message);
   expect(data.user).toBe(null);
 }
 
@@ -104,6 +77,16 @@ async function signInAnonymously(inviteId?: string) {
     await createPublicClient().auth.signInAnonymously(
       inviteId ? { options: { data: { invite_id: inviteId } } } : undefined,
     ),
+  );
+}
+
+async function signUp(data?: Record<string, unknown>) {
+  return track(
+    await createPublicClient().auth.signUp({
+      email: uniqueEmail(),
+      password: "12345678901112",
+      options: { data },
+    }),
   );
 }
 
@@ -166,7 +149,7 @@ async function deleteCreatedUser(userId: string) {
 beforeAll(async () => {
   owner = await createTestUser("Owner");
   tripId = await createTestTrip(owner);
-  inviteId = await createInvite();
+  inviteId = await createTestInvite(tripId);
 });
 
 afterEach(async () => {
@@ -182,79 +165,44 @@ afterAll(async () => {
   await cleanUp([tripId], [owner]);
 });
 
+// The hook's rules (revoked, malformed invites, ...) are covered in
+// supabase/tests/before_user_created_test.sql. These check that Supabase Auth
+// runs the hook and passes its answer on.
 describe("anonymous sign-in", () => {
-  // Other tests and local use leave anonymous users, so compare to a baseline
-  let countBefore: number;
-
-  beforeEach(async () => {
-    countBefore = await anonymousUserCount();
-  });
-
-  test("without invite token is rejected, no auth.users row", async () => {
-    expectReject(await signInAnonymously());
-
-    expect(await anonymousUserCount()).toBe(countBefore);
+  test("without invite token is rejected", async () => {
+    expectReject(await signInAnonymously(), "invite_invalid");
   });
   test("with made-up invite token is rejected", async () => {
-    expectReject(await signInAnonymously(randomUUID()));
-
-    expect(await anonymousUserCount()).toBe(countBefore);
+    expectReject(await signInAnonymously(randomUUID()), "invite_invalid");
+  });
+  test("with an invite token that is not a uuid is rejected", async () => {
+    expectReject(await signInAnonymously("not-a-uuid"), "invite_invalid");
   });
   test("with expired invite token is rejected", async () => {
-    const expiredInviteId = await createInvite({ endingAt: inDays(-1) });
+    const expiredInviteId = await createTestInvite(tripId, {
+      endingAt: inDays(-1),
+    });
 
-    expectReject(await signInAnonymously(expiredInviteId));
-
-    expect(await anonymousUserCount()).toBe(countBefore);
-  });
-  test("with revoked invite token is rejected", async () => {
-    const revokedInviteId = await createInvite({ revoked: true });
-
-    expectReject(await signInAnonymously(revokedInviteId));
-
-    expect(await anonymousUserCount()).toBe(countBefore);
+    expectReject(await signInAnonymously(expiredInviteId), "invite_invalid");
   });
   test("with valid invite token succeeds", async () => {
     const { data, error } = await signInAnonymously(inviteId);
 
     expect(error).toBe(null);
     expect(data.user?.is_anonymous).toBe(true);
-    expect(await anonymousUserCount()).toBe(countBefore + 1);
   });
 });
 
 describe("email sign-up with the publishable key", () => {
   test("signUp() is rejected", async () => {
-    const email = uniqueEmail();
-    expectReject(
-      track(
-        await createPublicClient().auth.signUp({
-          email,
-          password: "12345678901112",
-        }),
-      ),
-    );
-
-    expect(await userExistsWithEmail(email)).toBe(false);
+    expectReject(await signUp(), "signup_not_allowed");
   });
+  // options.data ends up in user_metadata, which the hook ignores
   test("signUp() with options.data.created_by_server = true is rejected", async () => {
-    const email = uniqueEmail();
-
     expectReject(
-      track(
-        await createPublicClient().auth.signUp({
-          email,
-          password: "12345678901112",
-          options: {
-            data: {
-              created_by_server: true,
-            },
-          },
-        }),
-      ),
+      await signUp({ created_by_server: true }),
+      "signup_not_allowed",
     );
-
-    expect(await userExistsWithEmail(email)).toBe(false);
   });
 });
 
@@ -271,7 +219,8 @@ describe("account created by the server", () => {
     if (data.user) createdUserIds.push(data.user.id);
 
     expect(error).toBe(null);
-    expect(await userExistsWithEmail(email)).toBe(true);
+    expect(data.user?.email).toBe(email);
+    expect(data.user?.app_metadata.created_by_server).toBe(true);
   });
   // createUser() skips the before-user-created hook, so forgetting the flag
   // can't be rejected there. The user must still not get full-user rights.
