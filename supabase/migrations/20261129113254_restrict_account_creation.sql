@@ -22,6 +22,7 @@ BEGIN
     -- The client picks invite_id, so it may not be a uuid. Cast in its own
     -- step: inside the query, neither AND nor CASE stops the planner from
     -- constant-folding the cast and raising an error. NULL matches no invite.
+    -- pg_input_is_valid needs Postgres 16+; on 15 the hook fails at sign-in.
     IF pg_catalog.pg_input_is_valid(v_invite_id, 'uuid') THEN
       v_invite_uuid := v_invite_id::uuid;
     END IF;

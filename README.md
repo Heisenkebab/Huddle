@@ -5,8 +5,8 @@ A [Next.js](https://nextjs.org) app backed by [Supabase](https://supabase.com).
 ## Prerequisites
 
 - [Node.js](https://nodejs.org) 20+
-- A Supabase database, either:
-  - **Hosted:** a free project created at [database.new](https://database.new), or
+- A Supabase database on Postgres 16 or later, either:
+  - **Hosted:** a free project created at [database.new](https://database.new) (new projects already run Postgres 17; check an older project under **Project Settings → Infrastructure** and upgrade it if it's on 15), or
   - **Local:** [Docker](https://docs.docker.com/get-docker/) running, for the Supabase CLI (already a dev dependency)
 
 ## Setup
