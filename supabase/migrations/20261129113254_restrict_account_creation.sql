@@ -15,17 +15,20 @@ AS $$
 DECLARE
   v_user      jsonb := event -> 'user';
   v_invite_id text  := v_user -> 'user_metadata' ->> 'invite_id';
+  v_invite_uuid uuid;
 BEGIN
   IF coalesce((v_user ->> 'is_anonymous')::boolean, false) THEN
-    -- The client picks invite_id, so it may not be a uuid. In a CASE, as AND
-    -- doesn't guarantee that the check runs before the cast.
+    -- The client picks invite_id, so it may not be a uuid. Cast in its own
+    -- step: inside the query, neither AND nor CASE stops the planner from
+    -- constant-folding the cast and raising an error. NULL matches no invite.
+    IF pg_catalog.pg_input_is_valid(v_invite_id, 'uuid') THEN
+      v_invite_uuid := v_invite_id::uuid;
+    END IF;
+
     IF EXISTS (
       SELECT 1
       FROM public.trip_invite
-      WHERE invite_id = CASE
-          WHEN pg_catalog.pg_input_is_valid(v_invite_id, 'uuid')
-          THEN v_invite_id::uuid
-        END
+      WHERE invite_id = v_invite_uuid
         AND ending_at > now()
         AND revoked_at IS NULL
     ) THEN
