@@ -59,6 +59,25 @@ export async function createTestTrip(owner: TestUser, guests: TestUser[] = []) {
   return trip.id as string;
 }
 
+// Creates an invite for a trip and returns its public invite_id. ending_at
+// defaults to the DB's (now + 7 days) unless overridden.
+export async function createTestInvite(
+  tripId: string,
+  { endingAt, revoked = false }: { endingAt?: string; revoked?: boolean } = {},
+) {
+  const { data, error } = await admin
+    .from("trip_invite")
+    .insert({
+      trip_id: tripId,
+      ...(endingAt ? { ending_at: endingAt } : {}),
+      ...(revoked ? { revoked_at: new Date().toISOString() } : {}),
+    })
+    .select("invite_id")
+    .single();
+  if (error) throw error;
+  return data.invite_id as string;
+}
+
 // Deletes the trips with everything in them, then the users (and through
 // ON DELETE CASCADE their profiles)
 export async function cleanUp(tripIds: string[], users: TestUser[]) {

@@ -1,9 +1,9 @@
 import { randomUUID } from "node:crypto";
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
 
-import { createAdminClient } from "@/test/integration/admin-client";
 import {
   cleanUp,
+  createTestInvite,
   createTestTrip,
   createTestUser,
   TEST_PASSWORD,
@@ -17,8 +17,6 @@ import {
 } from "@/test/integration/session";
 
 import { getTripAccess, NO_ACCESS_PATH } from "./trip-access";
-
-const admin = createAdminClient();
 
 // redirect() throws an error that Next recognizes by its digest
 const REDIRECT_AWAY = {
@@ -79,13 +77,8 @@ describe("getTripAccess", () => {
   });
 
   test("sends signed-in users without a profile away", async () => {
-    const { data: invite, error } = await admin
-      .from("trip_invite")
-      .insert({ trip_id: tripId })
-      .select("invite_id")
-      .single();
-    if (error) throw error;
-    const { userId } = await signInAnonymously(invite.invite_id);
+    const inviteId = await createTestInvite(tripId);
+    const { userId } = await signInAnonymously(inviteId);
     users.push({ userId, profileId: "", email: "" });
 
     await expect(getTripAccess(tripId)).rejects.toMatchObject(REDIRECT_AWAY);
