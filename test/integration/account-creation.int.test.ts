@@ -25,6 +25,7 @@ import {
   createTestTrip,
   createTestUser,
   inDays,
+  TEST_TRIP,
   TestUser,
 } from "./fixtures";
 import { signOut } from "./session";
@@ -271,6 +272,41 @@ describe("account created by the server", () => {
 
     expect(error).toBe(null);
     expect(await userExistsWithEmail(email)).toBe(true);
+  });
+  // createUser() skips the before-user-created hook, so forgetting the flag
+  // can't be rejected there. The user must still not get full-user rights.
+  test("admin.createUser without app_metadata.created_by_server creates a user that can't create trips", async () => {
+    const email = uniqueEmail();
+    const password = "12345678901112";
+
+    const { data, error } = await admin.auth.admin.createUser({
+      email,
+      password,
+      email_confirm: true,
+    });
+    if (data.user) createdUserIds.push(data.user.id);
+    expect(error).toBe(null);
+    assert(data.user, "User Data missing");
+
+    const { data: profile, error: profileError } = await admin
+      .from("profile")
+      .insert({ user_id: data.user.id, name: "test", color: "#E0A526" })
+      .select("id")
+      .single();
+    if (profileError) throw profileError;
+
+    const client = createPublicClient();
+    const { error: signInError } = await client.auth.signInWithPassword({
+      email,
+      password,
+    });
+    expect(signInError).toBe(null);
+
+    const { error: tripError } = await client.from("trip").insert({
+      ...TEST_TRIP,
+      owner_id: profile.id,
+    });
+    expect(tripError?.code).toBe("42501");
   });
 });
 

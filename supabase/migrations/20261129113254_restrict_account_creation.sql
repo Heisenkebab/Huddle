@@ -39,10 +39,11 @@ BEGIN
     ));
   END IF;
 
-  -- auth.admin.createUser() doesn't run this hook at all, but the flag is also
-  -- what is_created_by_server() checks. Only the secret key can set
-  -- app_metadata. Never check user_metadata here: it is whatever the client
-  -- passes as options.data.
+  -- auth.admin.createUser() doesn't run this hook at all, so a server call
+  -- without the flag still creates the user; is_created_by_server() then
+  -- keeps them from creating trips. Only the secret key can set app_metadata.
+  -- Never check user_metadata here: it is whatever the client passes as
+  -- options.data.
   IF v_user -> 'app_metadata' -> 'created_by_server' = 'true'::jsonb THEN
     RETURN '{}'::jsonb;
   END IF;
