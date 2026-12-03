@@ -32,8 +32,6 @@ import { signInAnonymouslyWith, signOut } from "./session";
 
 const admin = createAdminClient();
 
-const TEST_INSTANCE_PASSWORD = "instance-password-123";
-
 let owner: TestUser;
 let tripId: string;
 // Valid invite for tripId; tests that need an expired one create their own
