@@ -82,6 +82,11 @@ AS $$
   );
 $$;
 
+-- Like the other policy helpers: the policy only runs for authenticated, so
+-- anon doesn't need it.
+REVOKE EXECUTE ON FUNCTION public.is_created_by_server() FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.is_created_by_server() TO authenticated;
+
 -- Guests, upgraded or not, can only join trips
 ALTER POLICY "users create trips they own"
   ON public.trip
