@@ -32,7 +32,8 @@ The schema lives in `supabase/migrations/`. Pick one of the options below.
      npx supabase link --project-ref <your-project-ref>
      npx supabase db push
      ```
-3. Turn on the hook that blocks sign-ups without a valid invite. Locally `supabase/config.toml` does this, but a hosted project needs it set by hand: go to **Authentication → Hooks → Add hook → Before User Created**, pick **Postgres**, and choose `public.before_user_created`. (Don't use `supabase config push` for this: it would also copy the local-only settings such as `site_url` to the hosted project.)
+3. Keep **Allow new users to sign up** and **Allow anonymous sign-ins** turned on (**Authentication → Sign In / Providers**). It looks like turning off sign-ups would make the instance safer, but it also blocks anonymous sign-ins, so guests could no longer join through invite links. The hook from step 4 is what restricts account creation: anonymous guests need a valid invite, and every other account must be created by the server.
+4. Turn on the hook that blocks sign-ups without a valid invite. Locally `supabase/config.toml` does this, but a hosted project needs it set by hand: go to **Authentication → Hooks → Add hook → Before User Created**, pick **Postgres**, and choose `public.before_user_created`. (Don't use `supabase config push` for this: it would also copy the local-only settings such as `site_url` to the hosted project.)
 
    To check that it's on, try an anonymous sign-up without an invite. It must fail with `403` and `"msg":"invite_invalid"`:
 
@@ -91,6 +92,23 @@ npx supabase migration new <name>   # creates supabase/migrations/<timestamp>_<n
 ```
 
 Apply it locally with `npx supabase db reset`, or to the hosted project with `npx supabase db push`.
+
+## Forgotten passwords
+
+Without a mail server (SMTP), users can't reset their password themselves: a hosted project without its own SMTP server only sends emails to the project's team members, and locally they end up in Mailpit at [http://localhost:54324](http://localhost:54324). The person running the instance sets a new password instead and passes it on, using **one** of these:
+
+- **SQL** (the project's **SQL Editor**, or `psql` locally):
+  ```sql
+  update auth.users
+  set encrypted_password = extensions.crypt('<new-password>', extensions.gen_salt('bf'))
+  where email = '<user-email>';
+  ```
+- **Admin API** (needs the secret key from **Project Settings → API Keys**):
+  ```ts
+  await admin.auth.admin.updateUserById("<user-id>", { password: "<new-password>" });
+  ```
+
+Guests who joined through an invite link have no password, so this doesn't apply to them.
 
 ## Learn more
 
