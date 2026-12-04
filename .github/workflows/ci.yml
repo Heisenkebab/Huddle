@@ -23,7 +23,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v6
         with:
           node-version: lts/*
           cache: npm
@@ -51,7 +51,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v6
         with:
           node-version: lts/*
           cache: npm
@@ -61,6 +61,11 @@ jobs:
       # Uses the Supabase CLI from devDependencies; only starts the services the tests need
       - name: Start local Supabase
         run: npx supabase start -x studio,imgproxy,storage-api,mailpit,realtime,edge-runtime,logflare,vector,supavisor
+
+      # pgTAP tests in supabase/tests; each file runs in a transaction that is
+      # rolled back, so they leave the database as it was
+      - name: Database tests (pgTAP)
+        run: npm run test:db
 
       - name: Integration tests
         run: npm run test:integration
@@ -73,7 +78,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v6
         with:
           node-version: lts/*
           cache: npm

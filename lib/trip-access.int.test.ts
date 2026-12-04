@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, test } from "vitest";
 
 import {
   cleanUp,
+  createTestInvite,
   createTestTrip,
   createTestUser,
   TEST_PASSWORD,
@@ -76,7 +77,9 @@ describe("getTripAccess", () => {
   });
 
   test("sends signed-in users without a profile away", async () => {
-    await signInAnonymously();
+    const inviteId = await createTestInvite(tripId);
+    const { userId } = await signInAnonymously(inviteId);
+    users.push({ userId, profileId: "", email: "" });
 
     await expect(getTripAccess(tripId)).rejects.toMatchObject(REDIRECT_AWAY);
   });
