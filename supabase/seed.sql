@@ -19,7 +19,7 @@ insert into auth.users (
 select
   '00000000-0000-0000-0000-000000000000', id, 'authenticated', 'authenticated', email,
   extensions.crypt('password123', extensions.gen_salt('bf')), now(),
-  '{"provider": "email", "providers": ["email"]}', '{}', now(), now(),
+  '{"provider": "email", "providers": ["email"], "created_by_server": true}', '{}', now(), now(),
   '', '', '', ''
 from demo_user;
 

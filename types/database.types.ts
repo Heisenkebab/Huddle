@@ -233,6 +233,7 @@ export type Database = {
           ending_at: string;
           id: string;
           invite_id: string;
+          revoked_at: string | null;
           trip_id: string;
         };
         ComputedFields: never;
@@ -241,6 +242,7 @@ export type Database = {
           ending_at?: string;
           id?: string;
           invite_id?: string;
+          revoked_at?: string | null;
           trip_id: string;
         };
         Update: {
@@ -248,6 +250,7 @@ export type Database = {
           ending_at?: string;
           id?: string;
           invite_id?: string;
+          revoked_at?: string | null;
           trip_id?: string;
         };
         Relationships: [
@@ -265,6 +268,7 @@ export type Database = {
       [_ in never]: never;
     };
     Functions: {
+      before_user_created: { Args: { event: Json }; Returns: Json };
       create_shopping_list_item: {
         Args: {
           p_amount: number;
@@ -316,6 +320,10 @@ export type Database = {
         }[];
       };
       is_anonymous_user: { Args: Record<PropertyKey, never>; Returns: boolean };
+      is_created_by_server: {
+        Args: Record<PropertyKey, never>;
+        Returns: boolean;
+      };
       is_trip_member: { Args: { p_trip_id: string }; Returns: boolean };
       is_trip_owner: { Args: { p_trip_id: string }; Returns: boolean };
       is_valid_amount: {

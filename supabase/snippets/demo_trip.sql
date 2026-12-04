@@ -23,7 +23,7 @@ insert into auth.users (
   '590bf279-df9f-4972-a66e-17a39b19eba8',
   'authenticated', 'authenticated', 'demo-owner@huddle.test',
   extensions.crypt(gen_random_uuid()::text, extensions.gen_salt('bf')), now(),
-  '{"provider": "email", "providers": ["email"]}', '{}', now(), now(),
+  '{"provider": "email", "providers": ["email"], "created_by_server": true}', '{}', now(), now(),
   '', '', '', ''
 )
 on conflict (id) do nothing;

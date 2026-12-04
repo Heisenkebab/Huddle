@@ -1,11 +1,12 @@
 import { randomUUID } from "node:crypto";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
-import { createAdminClient } from "@/test/integration/admin-client";
 import {
   cleanUp,
+  createTestInvite,
   createTestTrip,
   createTestUser,
+  inDays,
   TEST_PASSWORD,
   TEST_TRIP,
   TestUser,
@@ -13,24 +14,6 @@ import {
 import { signInAs, signOut } from "@/test/integration/session";
 
 import { getTripDetailsFromInviteId } from "./get-trip-details-from-invite-id";
-
-const admin = createAdminClient();
-
-function inDays(days: number) {
-  return new Date(Date.now() + days * 24 * 60 * 60 * 1000).toISOString();
-}
-
-// Creates an invite for a trip and returns its public invite_id. ending_at
-// defaults to the DB's (now + 7 days) unless overridden.
-async function createInvite(tripId: string, endingAt?: string) {
-  const { data, error } = await admin
-    .from("trip_invite")
-    .insert({ trip_id: tripId, ...(endingAt ? { ending_at: endingAt } : {}) })
-    .select("invite_id")
-    .single();
-  if (error) throw error;
-  return data.invite_id as string;
-}
 
 async function getDetails(inviteId: string) {
   const result = await getTripDetailsFromInviteId(inviteId);
@@ -59,7 +42,7 @@ describe("getTripDetailsFromInviteId", () => {
   });
 
   test("returns the trip's name, dates and owner name", async () => {
-    const inviteId = await createInvite(tripId);
+    const inviteId = await createTestInvite(tripId);
 
     expect(await getDetails(inviteId)).toMatchObject({
       name: TEST_TRIP.name,
@@ -70,7 +53,7 @@ describe("getTripDetailsFromInviteId", () => {
   });
 
   test("includes the owner as a member with id, name and color", async () => {
-    const inviteId = await createInvite(tripId);
+    const inviteId = await createTestInvite(tripId);
 
     const { members } = await getDetails(inviteId);
 
@@ -84,7 +67,7 @@ describe("getTripDetailsFromInviteId", () => {
     users.push(guest);
     const guestTripId = await createTestTrip(owner, [guest]);
     tripIds.push(guestTripId);
-    const inviteId = await createInvite(guestTripId);
+    const inviteId = await createTestInvite(guestTripId);
 
     const { members } = await getDetails(inviteId);
 
@@ -103,7 +86,7 @@ describe("getTripDetailsFromInviteId", () => {
     users.push(zoe, amy);
     const guestTripId = await createTestTrip(owner, [zoe, amy]);
     tripIds.push(guestTripId);
-    const inviteId = await createInvite(guestTripId);
+    const inviteId = await createTestInvite(guestTripId);
 
     const names = (await getDetails(inviteId)).members.map((m) => m.name);
 
@@ -112,14 +95,14 @@ describe("getTripDetailsFromInviteId", () => {
   });
 
   test("lets an anonymous caller read the details", async () => {
-    const inviteId = await createInvite(tripId);
+    const inviteId = await createTestInvite(tripId);
     signOut();
 
     expect(await getDetails(inviteId)).toMatchObject({ owner_name: "Test" });
   });
 
   test("fails for an expired invite", async () => {
-    const inviteId = await createInvite(tripId, inDays(-1));
+    const inviteId = await createTestInvite(tripId, { endingAt: inDays(-1) });
 
     expect(await getTripDetailsFromInviteId(inviteId)).toEqual({
       success: false,

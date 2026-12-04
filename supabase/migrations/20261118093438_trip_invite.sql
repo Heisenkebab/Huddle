@@ -48,6 +48,11 @@ AS $$
   JOIN public.profile owner ON owner.id = t.owner_id;
 $$;
 
+REVOKE EXECUTE ON FUNCTION public.get_trip_details_from_invite_id(uuid)
+  FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.get_trip_details_from_invite_id(uuid)
+  TO anon, authenticated;
+
 -- Joins the current user to the trip behind an invite link and returns its id.
 -- SECURITY DEFINER because the joiner can't read trip_invite yet and
 -- guest_trip has no insert policy (see 20261014000000_trips.sql).

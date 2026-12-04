@@ -22,6 +22,9 @@ export async function createTestUser(name = "Test"): Promise<TestUser> {
     email,
     password: TEST_PASSWORD,
     email_confirm: true,
+    // Same flag the server sets. createUser() skips the before-user-created
+    // hook; the flag is what is_created_by_server() checks for full-user rights.
+    app_metadata: { created_by_server: true },
   });
   if (user.error) throw user.error;
 
@@ -56,6 +59,25 @@ export async function createTestTrip(owner: TestUser, guests: TestUser[] = []) {
   return trip.id as string;
 }
 
+// Creates an invite for a trip and returns its public invite_id. ending_at
+// defaults to the DB's (now + 7 days) unless overridden.
+export async function createTestInvite(
+  tripId: string,
+  { endingAt, revoked = false }: { endingAt?: string; revoked?: boolean } = {},
+) {
+  const { data, error } = await admin
+    .from("trip_invite")
+    .insert({
+      trip_id: tripId,
+      ...(endingAt ? { ending_at: endingAt } : {}),
+      ...(revoked ? { revoked_at: new Date().toISOString() } : {}),
+    })
+    .select("invite_id")
+    .single();
+  if (error) throw error;
+  return data.invite_id as string;
+}
+
 // Deletes the trips with everything in them, then the users (and through
 // ON DELETE CASCADE their profiles)
 export async function cleanUp(tripIds: string[], users: TestUser[]) {
@@ -77,4 +99,9 @@ export async function cleanUp(tripIds: string[], users: TestUser[]) {
   for (const user of users) {
     await admin.auth.admin.deleteUser(user.userId);
   }
+}
+
+// ISO timestamp the given number of days from now; negative for the past
+export function inDays(days: number) {
+  return new Date(Date.now() + days * 24 * 60 * 60 * 1000).toISOString();
 }

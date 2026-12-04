@@ -6,8 +6,10 @@ import en from "@/messages/en.json";
 import { createAdminClient } from "@/test/integration/admin-client";
 import {
   cleanUp,
+  createTestInvite,
   createTestTrip,
   createTestUser,
+  inDays,
   TEST_PASSWORD,
   TestUser,
 } from "@/test/integration/fixtures";
@@ -20,16 +22,6 @@ import {
 import { joinTrip } from "./join-trip";
 
 const admin = createAdminClient();
-
-async function createInvite(tripId: string, endingAt?: string) {
-  const { data, error } = await admin
-    .from("trip_invite")
-    .insert({ trip_id: tripId, ...(endingAt ? { ending_at: endingAt } : {}) })
-    .select("invite_id")
-    .single();
-  if (error) throw error;
-  return data.invite_id as string;
-}
 
 async function getProfile(userId: string) {
   const { data, error } = await admin
@@ -103,7 +95,7 @@ describe("joinTrip", () => {
 
   // Anonymous users have no email/profile up front; cleanUp only needs userId
   async function signInAsNewAnonymousUser() {
-    const { userId } = await signInAnonymously();
+    const { userId } = await signInAnonymously(inviteId);
     users.push({ userId, profileId: "", email: "" });
     return userId;
   }
@@ -115,7 +107,7 @@ describe("joinTrip", () => {
     users.push(owner);
     tripId = await createTestTrip(owner);
     tripIds.push(tripId);
-    inviteId = await createInvite(tripId);
+    inviteId = await createTestInvite(tripId);
   });
 
   afterEach(async () => {
@@ -207,10 +199,7 @@ describe("joinTrip", () => {
   });
 
   test("fails for an expired invite", async () => {
-    const expired = await createInvite(
-      tripId,
-      new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString(),
-    );
+    const expired = await createTestInvite(tripId, { endingAt: inDays(-1) });
 
     expectTranslatedError(await joinTrip(expired, "Guest"), "invite_invalid");
   });

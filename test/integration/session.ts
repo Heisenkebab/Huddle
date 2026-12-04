@@ -1,4 +1,4 @@
-import { createClient } from "@supabase/supabase-js";
+import { createClient, SupabaseClient } from "@supabase/supabase-js";
 import { inject } from "vitest";
 
 import { Database } from "@/types/database.types";
@@ -23,15 +23,27 @@ export async function signInAs(email: string, password: string) {
   refreshToken = data.session.refresh_token;
 }
 
+// Anonymous sign-in on the given client, returning Auth's response as is so
+// callers can check rejections. The before-user-created hook only lets
+// anonymous sign-ins through with a valid invite_id in the user metadata.
+export function signInAnonymouslyWith(
+  client: Pick<SupabaseClient, "auth">,
+  inviteId?: string,
+) {
+  return client.auth.signInAnonymously(
+    inviteId ? { options: { data: { invite_id: inviteId } } } : undefined,
+  );
+}
+
 // Anonymous users can't sign in again later, so keep the returned token and
 // switch back to them with useAccessToken()
-export async function signInAnonymously() {
+export async function signInAnonymously(inviteId?: string) {
   const client = createClient(
     inject("supabaseUrl"),
     inject("supabasePublishableKey"),
     { auth: { persistSession: false } },
   );
-  const { data, error } = await client.auth.signInAnonymously();
+  const { data, error } = await signInAnonymouslyWith(client, inviteId);
   if (error) throw error;
   accessToken = data.session!.access_token;
   refreshToken = data.session!.refresh_token;
