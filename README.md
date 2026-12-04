@@ -105,7 +105,9 @@ Without a mail server (SMTP), users can't reset their password themselves: a hos
   ```
 - **Admin API** (needs the secret key from **Project Settings → API Keys**):
   ```ts
-  await admin.auth.admin.updateUserById("<user-id>", { password: "<new-password>" });
+  await admin.auth.admin.updateUserById("<user-id>", {
+    password: "<new-password>",
+  });
   ```
 
 Guests who joined through an invite link have no password, so this doesn't apply to them.
