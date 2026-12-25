@@ -65,7 +65,7 @@ export default function ShoppingList({
   initial: GetActiveItemsResult;
 }) {
   const trip = useTrip();
-  const { tripId, setAuthors } = trip;
+  const { tripId } = trip;
   const t = useTranslations();
   const locale = useLocale();
   const [items, setItems] = useState<ShoppingItem[]>(() =>
@@ -144,17 +144,6 @@ export default function ShoppingList({
       supabase.removeChannel(channel);
     };
   }, [tripId, refresh]);
-
-  /* Report authors to the sidebar (fellow travellers) */
-  useEffect(() => {
-    setAuthors(
-      items.flatMap((i) =>
-        i.added_by_name && i.added_by_color
-          ? [{ name: i.added_by_name, color: i.added_by_color }]
-          : [],
-      ),
-    );
-  }, [items, setAuthors]);
 
   /* ---------- Actions ---------- */
   const togglePurchased = async (item: ShoppingItem, next: boolean) => {

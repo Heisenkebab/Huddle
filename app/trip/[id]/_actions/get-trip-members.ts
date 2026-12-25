@@ -1,20 +1,19 @@
 "use server";
 
+import { isTripId } from "@/lib/supabase";
 import { createClient } from "@/lib/supabase/server";
-import type { Profile } from "@/lib/types";
+import type { TripMembers } from "@/lib/types";
 import { ActionResult } from "@/types/action-result";
 
-export type TripMembers = {
-  owner: Profile;
-  guests: Profile[];
-};
-
-/** null when the trip doesn't exist or the user isn't a member (RLS hides it) */
+/** Null when the trip doesn't exist or the user isn't a member (RLS hides it) */
 export type GetTripMembersResult = ActionResult<TripMembers | null>;
 
 export async function getTripMembers(
   tripId: string,
 ): Promise<GetTripMembersResult> {
+  // Not a trip id → no such trip, instead of a PostgREST error
+  if (!isTripId(tripId)) return { success: true, data: null };
+
   try {
     const supabase = await createClient();
 
