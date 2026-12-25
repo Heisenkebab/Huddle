@@ -69,9 +69,16 @@ export type Profile = {
   color: string;
 };
 
+/** Members of a trip: the owner plus everyone in guest_trip */
+export type TripMembers = {
+  owner: Profile;
+  guests: Profile[];
+};
+
 export type Person = {
   key: string;
   name: string;
   color: string;
   isMe: boolean;
+  isOwner: boolean;
 };

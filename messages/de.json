@@ -38,6 +38,7 @@
     "people": "{count, plural, one {# Person} other {# Personen}}",
     "travelers": "Mitreisende · {count}",
     "you": "du",
+    "owner": "Organisator:in",
     "guest": "Gast",
     "copyInvite": "Einladungslink kopieren",
     "inviteCopied": "Einladungslink kopiert",

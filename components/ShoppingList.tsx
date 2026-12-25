@@ -64,8 +64,7 @@ export default function ShoppingList({
   /** Loaded on the server (page.tsx), so the list shows up right away */
   initial: GetActiveItemsResult;
 }) {
-  const trip = useTrip();
-  const { tripId, setAuthors } = trip;
+  const { trip, tripId } = useTrip();
   const t = useTranslations();
   const locale = useLocale();
   const [items, setItems] = useState<ShoppingItem[]>(() =>
@@ -144,17 +143,6 @@ export default function ShoppingList({
       supabase.removeChannel(channel);
     };
   }, [tripId, refresh]);
-
-  /* Report authors to the sidebar (fellow travellers) */
-  useEffect(() => {
-    setAuthors(
-      items.flatMap((i) =>
-        i.added_by_name && i.added_by_color
-          ? [{ name: i.added_by_name, color: i.added_by_color }]
-          : [],
-      ),
-    );
-  }, [items, setAuthors]);
 
   /* ---------- Actions ---------- */
   const togglePurchased = async (item: ShoppingItem, next: boolean) => {
@@ -285,7 +273,7 @@ export default function ShoppingList({
   /* ---------- WhatsApp bridge: open items as plain text ---------- */
   const copyForWhatsApp = async () => {
     const lines = [
-      `🛒 *${t("shoppingList.whatsAppTitle")}${trip.trip?.name ? ` – ${trip.trip.name}` : ""}*`,
+      `🛒 *${t("shoppingList.whatsAppTitle")}${trip.name ? ` – ${trip.name}` : ""}*`,
     ];
     for (const [category, list] of openGroups) {
       lines.push("", `*${t(`categories.${category}`)}*`);

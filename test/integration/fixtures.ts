@@ -80,7 +80,10 @@ export async function createTestInvite(
 
 // Deletes the trips with everything in them, then the users (and through
 // ON DELETE CASCADE their profiles)
-export async function cleanUp(tripIds: string[], users: TestUser[]) {
+export async function cleanUp(
+  tripIds: string[],
+  users: Pick<TestUser, "userId">[],
+) {
   const { data: items } = await admin
     .from("shopping_list_item")
     .select("id")

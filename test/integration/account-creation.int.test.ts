@@ -36,8 +36,7 @@ let owner: TestUser;
 let tripId: string;
 // Valid invite for tripId; tests that need an expired one create their own
 let inviteId: string;
-// Auth users created by the code under test, deleted after each test. They may
-// have no profile, so cleanUp() (which takes TestUsers) doesn't fit.
+// Auth users created by the code under test, deleted after each test
 const createdUserIds: string[] = [];
 
 // Publishable key without a session: what anyone on the internet can call.

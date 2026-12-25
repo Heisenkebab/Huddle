@@ -93,6 +93,12 @@ export default function Sidebar() {
                     ({t("trip.you")})
                   </span>
                 )}
+                {p.isOwner && (
+                  <span className="text-muted-foreground">
+                    {" "}
+                    ({t("trip.owner")})
+                  </span>
+                )}
               </span>
             </li>
           ))}

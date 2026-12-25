@@ -1,17 +1,15 @@
 "use client";
 
-import { createContext, useContext, useMemo, useState } from "react";
+import { useLocale } from "next-intl";
+import { createContext, useContext, useMemo } from "react";
 
 import type { TripAccess } from "@/lib/trip-access";
-import type { Person } from "@/lib/types";
-
-type Author = { name: string; color: string };
+import type { Person, Profile, TripMembers } from "@/lib/types";
 
 type TripContextValue = TripAccess & {
   tripId: string;
-  /** Fellow travellers: me + known authors from the list */
+  /** Owner and guests: me first, then the owner, then the other guests by name */
   people: Person[];
-  setAuthors: (authors: Author[]) => void;
 };
 
 const TripContext = createContext<TripContextValue | null>(null);
@@ -22,44 +20,53 @@ export function useTrip() {
   return ctx;
 }
 
+function toPeople(
+  { owner, guests }: TripMembers,
+  myId: string,
+  locale: string,
+): Person[] {
+  const toPerson = (p: Profile): Person => ({
+    key: p.id,
+    name: p.name,
+    color: p.color,
+    isMe: p.id === myId,
+    isOwner: p.id === owner.id,
+  });
+  const collator = new Intl.Collator(locale, { sensitivity: "base" });
+  const me = [owner, ...guests].filter((p) => p.id === myId);
+  const ownerAfterMe = owner.id === myId ? [] : [owner];
+  // Same names fall back to the id so the order stays stable
+  const otherGuests = guests
+    .filter((p) => p.id !== myId)
+    .sort(
+      (a, b) =>
+        collator.compare(a.name, b.name) ||
+        (a.id < b.id ? -1 : a.id > b.id ? 1 : 0),
+    );
+  return [...me, ...ownerAfterMe, ...otherGuests].map(toPerson);
+}
+
 export function TripProvider({
   access,
+  members,
   children,
 }: {
   access: TripAccess;
+  members: TripMembers;
   children: React.ReactNode;
 }) {
   const { trip, profile } = access;
-  const [authors, setAuthors] = useState<Author[]>([]);
+  const locale = useLocale();
 
-  const people = useMemo<Person[]>(() => {
-    const list: Person[] = [
-      {
-        key: profile.id,
-        name: profile.name,
-        color: profile.color,
-        isMe: true,
-      },
-    ];
-    const seen = new Set(list.map((p) => p.name.toLowerCase()));
-    for (const a of authors) {
-      if (seen.has(a.name.toLowerCase())) continue;
-      seen.add(a.name.toLowerCase());
-      list.push({
-        key: `author:${a.name}`,
-        name: a.name,
-        color: a.color,
-        isMe: false,
-      });
-    }
-    return list;
-  }, [profile, authors]);
+  const people = useMemo(
+    () => toPeople(members, profile.id, locale),
+    [members, profile.id, locale],
+  );
 
   const value: TripContextValue = {
     ...access,
     tripId: trip.id,
     people,
-    setAuthors,
   };
 
   return <TripContext.Provider value={value}>{children}</TripContext.Provider>;

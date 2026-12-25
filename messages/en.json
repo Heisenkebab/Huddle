@@ -38,6 +38,7 @@
     "people": "{count, plural, one {# person} other {# people}}",
     "travelers": "Travelers · {count}",
     "you": "you",
+    "owner": "Owner",
     "guest": "Guest",
     "copyInvite": "Copy invite link",
     "inviteCopied": "Invite link copied",
