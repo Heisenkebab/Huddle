@@ -25,6 +25,7 @@ function toPeople({ owner, guests }: TripMembers, myId: string): Person[] {
     name: p.name,
     color: p.color,
     isMe: p.id === myId,
+    isOwner: p.id === owner.id,
   });
   const me = [owner, ...guests].filter((p) => p.id === myId);
   const otherGuests = guests.filter((p) => p.id !== myId);

@@ -58,7 +58,8 @@ test.describe("trip page sidebar", () => {
   }
 
   // Me first, the owner last, the other guests in between in no fixed order.
-  // Each item also holds the avatar initial, so match by substring.
+  // The owner is labelled. Each item also holds the avatar initial, so match
+  // by substring.
   async function expectAllTravelers(page: Page, me: string) {
     const list = travelers(page);
     await expect(list).toHaveCount(4);
@@ -66,9 +67,14 @@ test.describe("trip page sidebar", () => {
     await expect(list.filter({ hasText: "Anna" })).toHaveCount(2);
     await expect(list.filter({ hasText: "Ben" })).toHaveCount(1);
     await expect(list.filter({ hasText: `(${en.trip.you})` })).toHaveCount(1);
-    await expect(list.first()).toContainText(`${me} (${en.trip.you})`);
-    if (me !== OWNER_NAME) {
-      await expect(list.last()).toContainText(OWNER_NAME);
+    await expect(list.filter({ hasText: `(${en.trip.owner})` })).toHaveCount(1);
+    const you = `(${en.trip.you})`;
+    const owner = `(${en.trip.owner})`;
+    if (me === OWNER_NAME) {
+      await expect(list.first()).toContainText(`${me} ${you} ${owner}`);
+    } else {
+      await expect(list.first()).toContainText(`${me} ${you}`);
+      await expect(list.last()).toContainText(`${OWNER_NAME} ${owner}`);
     }
   }
 

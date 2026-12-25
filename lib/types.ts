@@ -80,4 +80,5 @@ export type Person = {
   name: string;
   color: string;
   isMe: boolean;
+  isOwner: boolean;
 };
