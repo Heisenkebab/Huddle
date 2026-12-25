@@ -44,12 +44,13 @@ test.describe("trip page sidebar", () => {
   const travelers = (page: Page) =>
     page.getByRole("complementary").getByRole("listitem");
 
-  // Guests Anna, Anna and Ben join the seeded trip. Nobody adds items, so the
-  // list can't come from shopping list authors.
+  // Guests Ben, Änne, Anna and Anna join the seeded trip in that order, so
+  // join order differs from name order and "Ä" must sort next to "A". Nobody
+  // adds items, so the list can't come from shopping list authors.
   async function seedTripWithGuests() {
     seed = await seedTripWithInvite();
     const guests = [];
-    for (const name of ["Anna", "Anna", "Ben"]) {
+    for (const name of ["Ben", "Änne", "Anna", "Anna"]) {
       const guest = await createUserWithProfile(name);
       await addGuest(seed.tripId, guest.profileId);
       guests.push(guest);
@@ -57,29 +58,21 @@ test.describe("trip page sidebar", () => {
     return { trip: seed, guests };
   }
 
-  // Me first, the owner last, the other guests in between in no fixed order.
-  // The owner is labelled. Each item also holds the avatar initial, so match
-  // by substring.
-  async function expectAllTravelers(page: Page, me: string) {
+  const you = `(${en.trip.you})`;
+  const owner = `(${en.trip.owner})`;
+
+  // Me first, then the owner, then the other guests by name. Each item also
+  // holds the avatar initial, so match by substring.
+  async function expectTravelers(page: Page, expected: string[]) {
     const list = travelers(page);
-    await expect(list).toHaveCount(4);
-    await expect(list.filter({ hasText: OWNER_NAME })).toHaveCount(1);
-    await expect(list.filter({ hasText: "Anna" })).toHaveCount(2);
-    await expect(list.filter({ hasText: "Ben" })).toHaveCount(1);
-    await expect(list.filter({ hasText: `(${en.trip.you})` })).toHaveCount(1);
-    await expect(list.filter({ hasText: `(${en.trip.owner})` })).toHaveCount(1);
-    const you = `(${en.trip.you})`;
-    const owner = `(${en.trip.owner})`;
-    if (me === OWNER_NAME) {
-      await expect(list.first()).toContainText(`${me} ${you} ${owner}`);
-    } else {
-      await expect(list.first()).toContainText(`${me} ${you}`);
-      await expect(list.last()).toContainText(`${OWNER_NAME} ${owner}`);
-    }
+    await expect(list).toHaveCount(expected.length);
+    await expect(list).toContainText(expected);
+    await expect(list.filter({ hasText: you })).toHaveCount(1);
+    await expect(list.filter({ hasText: owner })).toHaveCount(1);
   }
 
   // The board doesn't load the shopping list, which used to report the authors
-  test("a guest sees themselves first and the owner last", async ({
+  test("a guest sees themselves first, then the owner, then the others by name", async ({
     page,
     context,
     baseURL,
@@ -88,10 +81,16 @@ test.describe("trip page sidebar", () => {
     await signInAs(context, guests[0], baseURL!);
 
     await page.goto(`/trip/${trip.tripId}/board`);
-    await expectAllTravelers(page, "Anna");
+    await expectTravelers(page, [
+      `Ben ${you}`,
+      `${OWNER_NAME} ${owner}`,
+      "Anna",
+      "Anna",
+      "Änne",
+    ]);
   });
 
-  test("the owner sees themselves first, then all guests", async ({
+  test("the owner sees themselves first, then all guests by name", async ({
     page,
     context,
     baseURL,
@@ -103,6 +102,12 @@ test.describe("trip page sidebar", () => {
       baseURL!,
     );
     await page.goto(`/trip/${trip.tripId}/board`);
-    await expectAllTravelers(page, OWNER_NAME);
+    await expectTravelers(page, [
+      `${OWNER_NAME} ${you} ${owner}`,
+      "Anna",
+      "Anna",
+      "Änne",
+      "Ben",
+    ]);
   });
 });
