@@ -64,8 +64,7 @@ export default function ShoppingList({
   /** Loaded on the server (page.tsx), so the list shows up right away */
   initial: GetActiveItemsResult;
 }) {
-  const trip = useTrip();
-  const { tripId } = trip;
+  const { trip, tripId } = useTrip();
   const t = useTranslations();
   const locale = useLocale();
   const [items, setItems] = useState<ShoppingItem[]>(() =>
@@ -274,7 +273,7 @@ export default function ShoppingList({
   /* ---------- WhatsApp bridge: open items as plain text ---------- */
   const copyForWhatsApp = async () => {
     const lines = [
-      `🛒 *${t("shoppingList.whatsAppTitle")}${trip.trip?.name ? ` – ${trip.trip.name}` : ""}*`,
+      `🛒 *${t("shoppingList.whatsAppTitle")}${trip.name ? ` – ${trip.name}` : ""}*`,
     ];
     for (const [category, list] of openGroups) {
       lines.push("", `*${t(`categories.${category}`)}*`);
