@@ -22,7 +22,7 @@ import {
 } from "./fixtures";
 import { signInAnonymously, signInAs, signOut } from "./session";
 
-const adminClient = createAdminClient();
+const admin = createAdminClient();
 
 // KAN-129: the members query behind useTrip().people
 describe("trip context", () => {
@@ -31,8 +31,10 @@ describe("trip context", () => {
   // Same name as guest, separate profile
   let namesake: TestUser;
   let otherGuest: TestUser;
+  let guests: TestUser[];
   let outsider: TestUser;
   let tripId: string;
+  // Filled by joinTripAsAnonymous, deleted in afterAll
   const anonTrips: string[] = [];
   const anonUsers: Pick<TestUser, "userId">[] = [];
 
@@ -41,8 +43,9 @@ describe("trip context", () => {
     guest = await createTestUser("Anna");
     namesake = await createTestUser("Anna");
     otherGuest = await createTestUser("Ben");
+    guests = [guest, namesake, otherGuest];
     outsider = await createTestUser("Outsider");
-    tripId = await createTestTrip(owner, [guest, namesake, otherGuest]);
+    tripId = await createTestTrip(owner, guests);
   });
 
   afterEach(() => {
@@ -52,31 +55,39 @@ describe("trip context", () => {
   afterAll(async () => {
     await cleanUp(
       [tripId, ...anonTrips],
-      [owner, guest, namesake, otherGuest, outsider, ...anonUsers],
+      [owner, ...guests, outsider, ...anonUsers],
     );
   });
 
-  const withAnon = (id: string) =>
-    [guest, namesake, otherGuest]
+  // The query doesn't order the guests, so compare sorted ids
+  const idsOf = (profiles: { id: string }[]) =>
+    profiles.map((p) => p.id).sort();
+  const guestIdsPlus = (...extra: string[]) =>
+    guests
       .map((u) => u.profileId)
-      .concat(id)
+      .concat(extra)
       .sort();
 
-  async function membersAs(user: TestUser, tripId: string) {
-    await signInAs(user.email, TEST_PASSWORD);
-    const result = await getTripMembers(tripId);
+  async function membersOf(id: string) {
+    const result = await getTripMembers(id);
     assert(result.success, "getTripMembers failed");
-    assert(result.data, `${user.email} can't see the trip`);
+    assert(result.data, "can't see the trip");
     return result.data;
   }
 
+  async function membersAs(user: TestUser, id: string) {
+    await signInAs(user.email, TEST_PASSWORD);
+    return membersOf(id);
+  }
+
+  // Leaves the anonymous user signed in
   async function joinTripAsAnonymous() {
-    const tripId = await createTestTrip(owner, [guest, namesake, otherGuest]);
-    const inviteId = await createTestInvite(tripId);
+    const anonTripId = await createTestTrip(owner, guests);
+    const inviteId = await createTestInvite(anonTripId);
     // Create own anonymous user so you get the id
     const { userId } = await signInAnonymously(inviteId);
 
-    anonTrips.push(tripId);
+    anonTrips.push(anonTripId);
     anonUsers.push({ userId });
 
     const joined = await joinTrip(inviteId, "test");
@@ -86,15 +97,15 @@ describe("trip context", () => {
       `joinTrip failed: ${!joined.success && joined.error}`,
     );
 
-    const { data: profile } = await adminClient
+    const { data: profile } = await admin
       .from("profile")
       .select("id")
       .eq("user_id", userId)
       .single();
 
-    assert(profile, "could not create profile");
+    assert(profile, "joinTrip created no profile");
 
-    return { tripId, userId, profileId: profile.id };
+    return { tripId: anonTripId, profileId: profile.id };
   }
 
   // Nobody adds shopping list items, so this also covers members without items
@@ -106,44 +117,27 @@ describe("trip context", () => {
     async ({ user }) => {
       const members = await membersAs(user(), tripId);
       expect(members.owner.id).toBe(owner.profileId);
-      expect(members.guests.map((g) => g.id).sort()).toEqual(
-        [guest, namesake, otherGuest].map((u) => u.profileId).sort(),
-      );
+      expect(idsOf(members.guests)).toEqual(guestIdsPlus());
       expect(members.guests.filter((g) => g.name === "Anna")).toHaveLength(2);
     },
   );
 
   test("an anonymous guest gets the owner and all guests, themselves included", async () => {
     const anon = await joinTripAsAnonymous();
-    try {
-      const result = await getTripMembers(anon.tripId);
 
-      assert(result.success, "getTripMembers failed");
-      assert(result.data, `anonymous can't see the trip`);
+    const members = await membersOf(anon.tripId);
 
-      expect(result.data.owner.id).toBe(owner.profileId);
-      expect(result.data.guests.map((g) => g.id).sort()).toEqual(
-        withAnon(anon.profileId),
-      );
-    } finally {
-      await cleanUp([anon.tripId], [anon]);
-    }
+    expect(members.owner.id).toBe(owner.profileId);
+    expect(idsOf(members.guests)).toEqual(guestIdsPlus(anon.profileId));
   });
 
   test("members see an anonymous guest in the guests", async () => {
     const anon = await joinTripAsAnonymous();
-    try {
-      signOut();
 
-      const members = await membersAs(guest, anon.tripId);
+    const members = await membersAs(guest, anon.tripId);
 
-      expect(members.owner.id).toBe(owner.profileId);
-      expect(members.guests.map((g) => g.id).sort()).toEqual(
-        withAnon(anon.profileId),
-      );
-    } finally {
-      await cleanUp([anon.tripId], [anon]);
-    }
+    expect(members.owner.id).toBe(owner.profileId);
+    expect(idsOf(members.guests)).toEqual(guestIdsPlus(anon.profileId));
   });
 
   test.each([

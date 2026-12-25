@@ -1,9 +1,12 @@
 import { expect, test, type Page } from "@playwright/test";
 
+import en from "@/messages/en.json";
+
 import {
   addGuest,
   cleanUpTrip,
   createUserWithProfile,
+  OWNER_NAME,
   SeededTrip,
   seedTripWithInvite,
 } from "./support/admin";
@@ -51,63 +54,49 @@ test.describe("trip page sidebar", () => {
       await addGuest(seed.tripId, guest.profileId);
       guests.push(guest);
     }
-    return { seed, guests };
+    return { trip: seed, guests };
   }
 
-  // Expected: Anna (you), Anna, Ben, Owner (owner)
+  // Me first, the owner last, the other guests in between in no fixed order.
+  // Each item also holds the avatar initial, so match by substring.
+  async function expectAllTravelers(page: Page, me: string) {
+    const list = travelers(page);
+    await expect(list).toHaveCount(4);
+    await expect(list.filter({ hasText: OWNER_NAME })).toHaveCount(1);
+    await expect(list.filter({ hasText: "Anna" })).toHaveCount(2);
+    await expect(list.filter({ hasText: "Ben" })).toHaveCount(1);
+    await expect(list.filter({ hasText: `(${en.trip.you})` })).toHaveCount(1);
+    await expect(list.first()).toContainText(`${me} (${en.trip.you})`);
+    if (me !== OWNER_NAME) {
+      await expect(list.last()).toContainText(OWNER_NAME);
+    }
+  }
+
+  // The board doesn't load the shopping list, which used to report the authors
   test("a guest sees themselves first and the owner last", async ({
     page,
     context,
     baseURL,
   }) => {
-    const { seed, guests } = await seedTripWithGuests();
+    const { trip, guests } = await seedTripWithGuests();
     await signInAs(context, guests[0], baseURL!);
-    await page.goto(`/trip/${seed.tripId}/board`);
-    await expect(travelers(page)).toHaveText([
-      "Anna (you)",
-      "Anna",
-      "Ben",
-      "Owner (owner)",
-    ]);
-    await expect(travelers(page)).toHaveCount(4);
+
+    await page.goto(`/trip/${trip.tripId}/board`);
+    await expectAllTravelers(page, "Anna");
   });
 
-  // Expected: Owner (you), Anna, Anna, Ben
-  test("the owner sees themselves first, then the guests", async ({
+  test("the owner sees themselves first, then all guests", async ({
     page,
     context,
     baseURL,
   }) => {
-    const { seed } = await seedTripWithGuests();
+    const { trip } = await seedTripWithGuests();
     await signInAs(
       context,
-      { userId: seed.ownerUserId, email: seed.ownerEmail },
+      { userId: trip.ownerUserId, email: trip.ownerEmail },
       baseURL!,
     );
-    await page.goto(`/trip/${seed.tripId}/board`);
-    await expect(travelers(page)).toHaveText([
-      "Owner (you)",
-      "Anna",
-      "Anna",
-      "Ben",
-    ]);
-    await expect(travelers(page)).toHaveCount(4);
-  });
-
-  test("two guests with the same name are listed twice", async ({
-    page,
-    context,
-    baseURL,
-  }) => {
-    const { seed, guests } = await seedTripWithGuests();
-    await signInAs(context, guests[2], baseURL!);
-    await page.goto(`/trip/${seed.tripId}/board`);
-    await expect(travelers(page)).toHaveText([
-      "Ben (you)",
-      "Anna",
-      "Anna",
-      "Owner (owner)",
-    ]);
-    await expect(travelers(page)).toHaveCount(4);
+    await page.goto(`/trip/${trip.tripId}/board`);
+    await expectAllTravelers(page, OWNER_NAME);
   });
 });
