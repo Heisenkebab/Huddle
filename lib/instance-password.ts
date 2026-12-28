@@ -10,10 +10,10 @@ export function isInstancePasswordRequired(): boolean {
   return Boolean(process.env.INSTANCE_PASSWORD);
 }
 
-/** Always true on a public instance, where INSTANCE_PASSWORD isn't set */
+/** Only ask this if isInstancePasswordRequired, otherwise nothing is correct */
 export function isInstancePasswordCorrect(input: unknown): boolean {
   const expected = process.env.INSTANCE_PASSWORD;
-  if (!expected) return true;
+  if (!expected) return false;
   return (
     typeof input === "string" &&
     timingSafeEqual(digest(input), digest(expected))

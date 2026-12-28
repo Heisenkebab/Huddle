@@ -5,7 +5,10 @@ import {
   isValidEmail,
   isValidPassword,
 } from "@/lib/account";
-import { isInstancePasswordCorrect } from "@/lib/instance-password";
+import {
+  isInstancePasswordCorrect,
+  isInstancePasswordRequired,
+} from "@/lib/instance-password";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getViewer } from "@/lib/viewer";
 import { ActionResult } from "@/types/action-result";
@@ -27,7 +30,10 @@ export async function createAccount(
     return { success: false, error: "password_too_long" };
   }
   // Before the duplicate check, so outsiders can't probe for registered emails
-  if (!isInstancePasswordCorrect(instancePassword)) {
+  if (
+    isInstancePasswordRequired() &&
+    !isInstancePasswordCorrect(instancePassword)
+  ) {
     return { success: false, error: "instance_password_invalid" };
   }
 
