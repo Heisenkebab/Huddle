@@ -1,10 +1,6 @@
 "use server";
 
-import {
-  isPasswordTooLong,
-  isValidEmail,
-  isValidPassword,
-} from "@/lib/account";
+import { checkPassword, isValidEmail } from "@/lib/account";
 import {
   isInstancePasswordCorrect,
   isInstancePasswordRequired,
@@ -23,12 +19,8 @@ export async function createAccount(
   instancePassword?: string,
 ): Promise<ActionResult> {
   if (!isValidEmail(email)) return { success: false, error: "email_invalid" };
-  if (!isValidPassword(password)) {
-    return { success: false, error: "password_too_short" };
-  }
-  if (isPasswordTooLong(password)) {
-    return { success: false, error: "password_too_long" };
-  }
+  const passwordError = checkPassword(password);
+  if (passwordError) return { success: false, error: passwordError };
   // Before the duplicate check, so outsiders can't probe for registered emails
   if (
     isInstancePasswordRequired() &&

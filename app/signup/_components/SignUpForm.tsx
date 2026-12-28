@@ -9,7 +9,7 @@ import {
   PasswordField,
   SubmitArea,
 } from "@/components/account/AccountForm";
-import { isValidEmail, isValidPassword } from "@/lib/account";
+import { checkPassword, isValidEmail } from "@/lib/account";
 import { signIn } from "@/lib/sign-in";
 
 import { createAccount } from "../_actions/create-account";
@@ -20,6 +20,8 @@ const ERROR_FIELDS = {
   email_taken: "email",
   password_too_short: "password",
   password_too_long: "password",
+  password_has_spaces: "password",
+  password_too_weak: "password",
   instance_password_invalid: "instancePassword",
   guest_session: null,
   create_failed: null,
@@ -72,7 +74,8 @@ export default function SignUpForm({
     const { email, password, instancePassword } = readFields(form);
     return (
       isValidEmail(email) &&
-      isValidPassword(password) &&
+      // The other password errors are explained on submit
+      checkPassword(password) !== "password_too_short" &&
       (!needsInstancePassword || instancePassword !== "")
     );
   }

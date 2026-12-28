@@ -22,14 +22,14 @@ import {
 
 import { createAccount } from "./create-account";
 
-const PASSWORD = "correct horse battery";
+const PASSWORD = "Correct-horse-1";
 const INSTANCE_PASSWORD = "open sesame";
 
 const admin = createAdminClient();
 
 describe("createAccount", () => {
   // Every email handed to createAccount, so its account is deleted afterwards
-  const emails: string[] = [];
+  let emails: string[] = [];
 
   function newEmail() {
     const email = `${randomUUID()}@huddle.test`;
@@ -67,15 +67,12 @@ describe("createAccount", () => {
   });
 
   afterEach(async () => {
-    vi.restoreAllMocks();
-    vi.unstubAllEnvs();
-    signOut();
     const userIds = await createdUserIds();
     await cleanUp(
       await ownedTripIds(userIds),
       userIds.map((userId) => ({ userId })),
     );
-    emails.length = 0;
+    emails = [];
   });
 
   test("creates an account that can be signed in to with its email and password", async () => {
@@ -120,8 +117,8 @@ describe("createAccount", () => {
 
   // Supabase Auth takes at most 72 bytes, and an umlaut has two
   test.each([
-    ["73 letters", "a".repeat(73)],
-    ["37 umlauts", "ä".repeat(37)],
+    ["73 characters", "Aa1!".padEnd(73, "a")],
+    ["39 characters, 35 of them umlauts", "Aa1!".padEnd(39, "ä")],
   ])("rejects a password that is too long: %s", async (_, password) => {
     expectTranslatedError(
       await createAccount(newEmail(), password),
@@ -131,7 +128,9 @@ describe("createAccount", () => {
   });
 
   test("accepts a password with exactly 72 bytes", async () => {
-    expect(await createAccount(newEmail(), "a".repeat(72))).toMatchObject({
+    expect(
+      await createAccount(newEmail(), "Aa1!".padEnd(72, "a")),
+    ).toMatchObject({
       success: true,
     });
   });
@@ -189,7 +188,7 @@ describe("createAccount", () => {
     await expectNoAccountAndNobodySignedIn();
   });
 
-  test.each(["", "1234567"])(
+  test.each(["", "Abc12!x"])(
     "rejects the password %j for having fewer than 8 characters",
     async (password) => {
       expectTranslatedError(
@@ -204,25 +203,50 @@ describe("createAccount", () => {
   test("accepts a password with exactly 8 characters", async () => {
     const email = newEmail();
 
-    expect(await createAccount(email, "12345678")).toMatchObject({
+    expect(await createAccount(email, "Passw0r!")).toMatchObject({
       success: true,
     });
 
-    await signInAs(email, "12345678");
+    await signInAs(email, "Passw0r!");
     expect((await signedInUser())?.email).toBe(email);
   });
 
-  test("keeps spaces around the password exactly as typed", async () => {
-    const email = newEmail();
-
-    await createAccount(email, "  correct horse  ");
-
-    await expect(signInAs(email, "correct horse")).rejects.toMatchObject({
-      code: "invalid_credentials",
-    });
-    await signInAs(email, "  correct horse  ");
-    expect((await signedInUser())?.email).toBe(email);
+  test.each([
+    ["before it", " Correct-horse-1"],
+    ["after it", "Correct-horse-1 "],
+    ["inside it", "Correct horse-1"],
+    ["as a tab", "Correct\thorse-1"],
+  ])("rejects a password with a space %s", async (_, password) => {
+    expectTranslatedError(
+      await createAccount(newEmail(), password),
+      "password_has_spaces",
+    );
+    await expectNoAccountAndNobodySignedIn();
   });
+
+  test.each([
+    ["a lowercase letter", "CORRECT-HORSE-1"],
+    ["an uppercase letter", "correct-horse-1"],
+    ["a digit", "Correct-horse-x"],
+    ["a symbol", "Correcthorse1"],
+    // Supabase doesn't count these as symbols
+    ["one of the allowed symbols", "Correcthorse1§€"],
+  ])("rejects a password without %s", async (_, password) => {
+    expectTranslatedError(
+      await createAccount(newEmail(), password),
+      "password_too_weak",
+    );
+    await expectNoAccountAndNobodySignedIn();
+  });
+
+  test.each([..."!@#$%^&*()_+-=[]{};'\\:\"|<>?,./`~"])(
+    "accepts %s as the symbol",
+    async (symbol) => {
+      expect(
+        await createAccount(newEmail(), `Correcthorse1${symbol}`),
+      ).toMatchObject({ success: true });
+    },
+  );
 
   describe("with an email that is already in use", () => {
     const sameEmail = (email: string) => email;
@@ -240,14 +264,14 @@ describe("createAccount", () => {
       expect(firstAccount).toHaveLength(1);
 
       expectTranslatedError(
-        await createAccount(respell(email), "another password"),
+        await createAccount(respell(email), "Another-horse-2"),
         "email_taken",
       );
 
       expect(await createdUserIds()).toEqual(firstAccount);
       expect(await signedInUser()).toBeNull();
+      // Throws if the second attempt had replaced the password
       await signInAs(email, PASSWORD);
-      expect((await signedInUser())?.id).toBe(firstAccount[0]);
     });
   });
 

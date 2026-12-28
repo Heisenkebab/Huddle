@@ -34,7 +34,7 @@ export async function seedTripWithInvite(
   const ownerEmail = `${randomUUID()}@huddle.test`;
   const { data: user, error: userError } = await admin.auth.admin.createUser({
     email: ownerEmail,
-    password: "password123",
+    password: "Password-123",
     email_confirm: true,
     // Same flag the server sets, marks a full account
     app_metadata: { created_by_server: true },
@@ -108,7 +108,7 @@ export async function cleanUpTrip({ tripId, ownerUserId }: SeededTrip) {
 
 export type TestUser = { userId: string; email: string };
 
-export const TEST_PASSWORD = "password123";
+export const TEST_PASSWORD = "Password-123";
 
 // Creates a confirmed email/password user without a profile
 export async function createUser(): Promise<TestUser> {

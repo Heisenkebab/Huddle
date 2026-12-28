@@ -217,13 +217,26 @@ test.describe("account", () => {
     await fillSignUp(page, "lena@huddle.test");
     await expect(submit).toBeEnabled();
 
-    await passwordField(page).fill("1234567");
+    await passwordField(page).fill("Abc12!x");
     await expect(submit).toBeDisabled();
-    await passwordField(page).fill("12345678");
+    await passwordField(page).fill("Passw0r!");
     await expect(submit).toBeEnabled();
 
     await emailField(page).fill("not-an-email");
     await expect(submit).toBeDisabled();
+  });
+
+  test("shows on the password field which characters are missing", async ({
+    page,
+  }) => {
+    await openSignUp(page);
+    await fillSignUp(page, "lena@huddle.test");
+    await passwordField(page).fill("password123");
+    await button(page, "Create account").click();
+
+    await expectFieldError(passwordField(page), /uppercase.*symbol/);
+    await expect(page.locator("[aria-invalid=true]")).toHaveCount(1);
+    await expect(page).toHaveURL("/signup");
   });
 
   test("shows on the email field that the email is taken, ignoring case", async ({

@@ -4,7 +4,7 @@ import { createAdminClient } from "./admin-client";
 
 const admin = createAdminClient();
 
-export const TEST_PASSWORD = "password123";
+export const TEST_PASSWORD = "Password-123";
 
 // Required trip columns, so inserts only fail for the reason a test checks
 export const TEST_TRIP = {

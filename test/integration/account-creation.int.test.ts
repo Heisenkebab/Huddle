@@ -77,7 +77,7 @@ async function signUp(data?: Record<string, unknown>) {
   return track(
     await createPublicClient().auth.signUp({
       email: uniqueEmail(),
-      password: "12345678901112",
+      password: "Password-12345",
       options: { data },
     }),
   );
@@ -203,7 +203,7 @@ describe("account created by the server", () => {
 
     const { data, error } = await admin.auth.admin.createUser({
       email,
-      password: "12345678901112",
+      password: "Password-12345",
       email_confirm: true,
       app_metadata: { created_by_server: true },
     });
@@ -217,7 +217,7 @@ describe("account created by the server", () => {
   // can't be rejected there. The user must still not get full-user rights.
   test("admin.createUser without app_metadata.created_by_server creates a user that can't create trips", async () => {
     const email = uniqueEmail();
-    const password = "12345678901112";
+    const password = "Password-12345";
 
     const { data, error } = await admin.auth.admin.createUser({
       email,

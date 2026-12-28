@@ -44,6 +44,8 @@ The schema lives in `supabase/migrations/`. Pick one of the options below.
 
    If it returns a session instead, the hook is off. Delete the anonymous user that call just created (**Authentication → Users**) and turn the hook on.
 
+5. Set the password rule, so it also applies when someone changes their password: under **Authentication → Sign In / Providers → Email**, set the minimum length to 8 and require lowercase and uppercase letters, digits and symbols. Locally `supabase/config.toml` does this. If your local stack was already running, restart it with `npx supabase stop` and `npx supabase start`; your data is kept.
+
 **Option B: local Supabase (Docker)**
 
 ```bash
