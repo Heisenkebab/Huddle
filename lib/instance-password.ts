@@ -5,6 +5,11 @@ function digest(value: string) {
   return createHash("sha256").update(value).digest();
 }
 
+/** False on a public instance, where anyone can create an account */
+export function isInstancePasswordRequired(): boolean {
+  return Boolean(process.env.INSTANCE_PASSWORD);
+}
+
 /** Always true on a public instance, where INSTANCE_PASSWORD isn't set */
 export function isInstancePasswordCorrect(input: unknown): boolean {
   const expected = process.env.INSTANCE_PASSWORD;

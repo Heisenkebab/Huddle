@@ -3,12 +3,13 @@
 import { isValidEmail, isValidPassword } from "@/lib/account";
 import { isInstancePasswordCorrect } from "@/lib/instance-password";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { createClient } from "@/lib/supabase/server";
+import { getViewer } from "@/lib/viewer";
 import { ActionResult } from "@/types/action-result";
 
 /**
- * Creates a permanent account and signs it in. Goes through the admin client
- * because the before-user-created hook rejects sign-ups from the browser.
+ * Creates a permanent account; the browser signs in to it afterwards. Goes
+ * through the admin client because the before-user-created hook rejects
+ * sign-ups from the browser.
  */
 export async function createAccount(
   email: string,
@@ -25,10 +26,15 @@ export async function createAccount(
   }
 
   try {
-    const credentials = { email: email.trim(), password };
+    // Signing in to the new account would cost guests their guest account
+    if ((await getViewer()) === "guest") {
+      return { success: false, error: "guest_session" };
+    }
+
     const { error: createError } =
       await createAdminClient().auth.admin.createUser({
-        ...credentials,
+        email: email.trim(),
+        password,
         email_confirm: true,
         // The trip insert policy only lets accounts with this flag create trips
         app_metadata: { created_by_server: true },
@@ -37,11 +43,6 @@ export async function createAccount(
       return { success: false, error: "email_taken" };
     }
     if (createError) throw createError;
-
-    const supabase = await createClient();
-    const { error: signInError } =
-      await supabase.auth.signInWithPassword(credentials);
-    if (signInError) throw signInError;
 
     return { success: true, data: undefined };
   } catch (error) {
