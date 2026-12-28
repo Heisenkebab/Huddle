@@ -60,6 +60,17 @@ export function signOut() {
   refreshToken = null;
 }
 
+// Cookies would carry a session the server code starts or ends over to the next
+// request, so the clients created afterwards have to see it too
+function keepSessionChanges(client: SupabaseClient<Database>) {
+  client.auth.onAuthStateChange((event, session) => {
+    if (event === "INITIAL_SESSION") return;
+    accessToken = session?.access_token ?? null;
+    refreshToken = session?.refresh_token ?? null;
+  });
+  return client;
+}
+
 // The publishable key plus the signed-in user's token, or an anonymous client
 // after signOut()
 export function createSessionClient() {
@@ -79,7 +90,9 @@ export function createSessionClient() {
 // starts sessions through supabase.auth (getClaims, signInAnonymously), so the
 // signed-in user's session is set on the client instead of just a header
 export async function createServerSessionClient() {
-  if (!accessToken || !refreshToken) return createSessionClient();
+  if (!accessToken || !refreshToken) {
+    return keepSessionChanges(createSessionClient());
+  }
 
   const client = createClient<Database>(
     inject("supabaseUrl"),
@@ -91,5 +104,5 @@ export async function createServerSessionClient() {
     refresh_token: refreshToken,
   });
   if (error) throw error;
-  return client;
+  return keepSessionChanges(client);
 }
