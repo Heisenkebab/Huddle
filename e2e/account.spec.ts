@@ -12,7 +12,7 @@ import {
   TEST_TRIP,
 } from "./support/admin";
 import { signInAs } from "./support/auth";
-import { TEST_INSTANCE_PASSWORD } from "./support/env";
+import { PUBLIC_INSTANCE_URL, TEST_INSTANCE_PASSWORD } from "./support/env";
 
 // The app picks the language from Accept-Language, so pin it to English
 test.use({ locale: "en-US" });
@@ -40,14 +40,31 @@ async function openPage(
 const openSignUp = (page: Page) => openPage(page, "/signup", "Create account");
 const openSignIn = (page: Page) => openPage(page, "/login", "Sign in");
 
-async function submitSignUp(
+async function asksForInstancePassword(page: Page) {
+  // Comes after the field, so the field would be there by now
+  await button(page, "Create account").waitFor();
+  return (await instancePasswordField(page).count()) > 0;
+}
+
+/** The instance password is optional, so it's only filled in if asked for */
+async function fillSignUp(
   page: Page,
   email: string,
-  instancePassword: string,
+  instancePassword = TEST_INSTANCE_PASSWORD,
 ) {
   await emailField(page).fill(email);
   await passwordField(page).fill(TEST_PASSWORD);
-  await instancePasswordField(page).fill(instancePassword);
+  if (await asksForInstancePassword(page)) {
+    await instancePasswordField(page).fill(instancePassword);
+  }
+}
+
+async function submitSignUp(
+  page: Page,
+  email: string,
+  instancePassword?: string,
+) {
+  await fillSignUp(page, email, instancePassword);
   await button(page, "Create account").click();
 }
 
@@ -143,7 +160,7 @@ test.describe("account", () => {
   }) => {
     const email = newEmail();
     await openSignUp(page);
-    await submitSignUp(page, email, TEST_INSTANCE_PASSWORD);
+    await submitSignUp(page, email);
     await expectSignedIn(page);
 
     const secondDevice = await browser.newContext();
@@ -197,11 +214,7 @@ test.describe("account", () => {
     await openSignUp(page);
     await expect(submit).toBeDisabled();
 
-    await emailField(page).fill("lena@huddle.test");
-    await passwordField(page).fill("12345678");
-    await expect(submit).toBeDisabled();
-
-    await instancePasswordField(page).fill("anything");
+    await fillSignUp(page, "lena@huddle.test");
     await expect(submit).toBeEnabled();
 
     await passwordField(page).fill("1234567");
@@ -218,30 +231,13 @@ test.describe("account", () => {
   }) => {
     const user = await newUser();
     await openSignUp(page);
-    await submitSignUp(page, user.email.toUpperCase(), TEST_INSTANCE_PASSWORD);
+    await submitSignUp(page, user.email.toUpperCase());
 
     await expectFieldError(
       emailField(page),
       /There is already an account with this email\./,
     );
-    await expect(instancePasswordField(page)).not.toHaveAttribute(
-      "aria-invalid",
-      "true",
-    );
-    await expect(page).toHaveURL("/signup");
-  });
-
-  test("shows on the instance password field that it is wrong", async ({
-    page,
-  }) => {
-    await openSignUp(page);
-    await submitSignUp(page, newEmail(), "open barley");
-
-    await expectFieldError(
-      instancePasswordField(page),
-      /The instance password is wrong\./,
-    );
-    await expect(emailField(page)).not.toHaveAttribute("aria-invalid", "true");
+    await expect(page.locator("[aria-invalid=true]")).toHaveCount(1);
     await expect(page).toHaveURL("/signup");
   });
 
@@ -282,7 +278,7 @@ test.describe("account", () => {
   }) => {
     await limitSignIns(page);
     await openSignUp(page);
-    await submitSignUp(page, newEmail(), TEST_INSTANCE_PASSWORD);
+    await submitSignUp(page, newEmail());
 
     await expect(page).toHaveURL(/\/login/);
     await expect(
@@ -300,9 +296,7 @@ test.describe("account", () => {
       await route.continue();
     });
     await page.goto("/signup", { waitUntil: "commit" });
-    await emailField(page).fill("lena@huddle.test");
-    await passwordField(page).fill(TEST_PASSWORD);
-    await instancePasswordField(page).fill("anything");
+    await fillSignUp(page, "lena@huddle.test");
     release();
 
     await expect(button(page, "Create account")).toBeEnabled();
@@ -320,10 +314,6 @@ test.describe("account", () => {
       "autocomplete",
       "new-password",
     );
-    await expect(instancePasswordField(page)).toHaveAttribute(
-      "autocomplete",
-      "off",
-    );
   });
 
   test("tells password managers what to fill in on sign-in", async ({
@@ -339,7 +329,7 @@ test.describe("account", () => {
     );
   });
 
-  test("shows and hides each password on sign-up", async ({ page }) => {
+  test("shows and hides the password on sign-up", async ({ page }) => {
     await openSignUp(page);
 
     await expectToggles(
@@ -347,12 +337,6 @@ test.describe("account", () => {
       passwordField(page),
       "Show password",
       "Hide password",
-    );
-    await expectToggles(
-      page,
-      instancePasswordField(page),
-      "Show instance password",
-      "Hide instance password",
     );
   });
 
@@ -365,6 +349,72 @@ test.describe("account", () => {
       "Show password",
       "Hide password",
     );
+  });
+
+  test.describe("on an instance with a password", () => {
+    test.beforeEach(async ({ page }) => {
+      await openSignUp(page);
+      test.skip(
+        !process.env.CI && !(await asksForInstancePassword(page)),
+        "The running dev server has no INSTANCE_PASSWORD",
+      );
+    });
+
+    test("enables Create account only once the instance password is filled in", async ({
+      page,
+    }) => {
+      await fillSignUp(page, "lena@huddle.test", "");
+      await expect(button(page, "Create account")).toBeDisabled();
+
+      await instancePasswordField(page).fill("anything");
+      await expect(button(page, "Create account")).toBeEnabled();
+    });
+
+    test("shows on the instance password field that it is wrong", async ({
+      page,
+    }) => {
+      await submitSignUp(page, newEmail(), "open barley");
+
+      await expectFieldError(
+        instancePasswordField(page),
+        /The instance password is wrong\./,
+      );
+      await expect(page.locator("[aria-invalid=true]")).toHaveCount(1);
+      await expect(page).toHaveURL("/signup");
+    });
+
+    test("keeps password managers away from it, and shows and hides it", async ({
+      page,
+    }) => {
+      await expect(instancePasswordField(page)).toHaveAttribute(
+        "autocomplete",
+        "off",
+      );
+      await expectToggles(
+        page,
+        instancePasswordField(page),
+        "Show instance password",
+        "Hide instance password",
+      );
+    });
+  });
+
+  test.describe("on a public instance", () => {
+    if (process.env.CI) test.use({ baseURL: PUBLIC_INSTANCE_URL });
+
+    test("creates an account without asking for an instance password", async ({
+      page,
+    }) => {
+      await openSignUp(page);
+      test.skip(
+        !process.env.CI && (await asksForInstancePassword(page)),
+        "The dev server has an INSTANCE_PASSWORD",
+      );
+
+      await expect(instancePasswordField(page)).toHaveCount(0);
+      await submitSignUp(page, newEmail());
+      await expectSignedIn(page);
+    });
   });
 
   // There is no mail server to send a reset link with

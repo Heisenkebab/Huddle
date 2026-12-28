@@ -26,5 +26,9 @@ function supabaseEnv(): Record<string, string> {
 
 export const env = supabaseEnv();
 
-// The web server under test asks for this when someone creates an account
+// The web server that Playwright starts asks for this on sign-up. A dev server
+// that was already running may not ask for any
 export const TEST_INSTANCE_PASSWORD = "open sesame";
+
+// Second web server in CI, without an instance password
+export const PUBLIC_INSTANCE_URL = "http://localhost:3001";
