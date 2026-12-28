@@ -71,6 +71,13 @@
     "join_failed": "Beitreten hat nicht geklappt. Bitte versuche es erneut.",
     "retry": "Erneut versuchen"
   },
+  "account": {
+    "email_invalid": "Bitte gib eine gültige E-Mail-Adresse ein.",
+    "password_too_short": "Das Passwort braucht mindestens 8 Zeichen.",
+    "email_taken": "Mit dieser E-Mail gibt es schon ein Konto. Melde dich an oder nimm eine andere Adresse.",
+    "instance_password_invalid": "Das Instanz-Passwort stimmt nicht. Frag die Person, die Huddle für euch betreibt.",
+    "create_failed": "Das Konto konnte nicht erstellt werden. Bitte versuche es erneut."
+  },
   "shoppingList": {
     "title": "Einkauf",
     "heading": "Einkaufsliste",

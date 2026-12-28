@@ -71,6 +71,13 @@
     "join_failed": "Couldn't join the trip. Please try again.",
     "retry": "Try again"
   },
+  "account": {
+    "email_invalid": "Please enter a valid email address.",
+    "password_too_short": "The password needs at least 8 characters.",
+    "email_taken": "There is already an account with this email. Sign in or use a different address.",
+    "instance_password_invalid": "The instance password is wrong. Ask the person who runs Huddle for you.",
+    "create_failed": "Couldn't create the account. Please try again."
+  },
   "shoppingList": {
     "title": "Shopping",
     "heading": "Shopping list",
