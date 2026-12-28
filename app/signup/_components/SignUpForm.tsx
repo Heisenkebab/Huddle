@@ -2,7 +2,7 @@
 
 import { useTranslations } from "next-intl";
 import { useRouter } from "next/navigation";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import {
   Field,
@@ -10,7 +10,7 @@ import {
   SubmitArea,
 } from "@/components/account/AccountForm";
 import { isValidEmail, isValidPassword } from "@/lib/account";
-import { createClient } from "@/lib/supabase/client";
+import { signIn } from "@/lib/sign-in";
 
 import { createAccount } from "../_actions/create-account";
 
@@ -19,6 +19,7 @@ const ERROR_FIELDS = {
   email_invalid: "email",
   email_taken: "email",
   password_too_short: "password",
+  password_too_long: "password",
   instance_password_invalid: "instancePassword",
   guest_session: null,
   create_failed: null,
@@ -42,16 +43,14 @@ async function signUp(
   }
 }
 
-async function signIn(email: string, password: string): Promise<boolean> {
-  try {
-    const { error } = await createClient().auth.signInWithPassword({
-      email: email.trim(),
-      password,
-    });
-    return !error;
-  } catch {
-    return false;
-  }
+function readFields(form: HTMLFormElement) {
+  const data = new FormData(form);
+  return {
+    email: String(data.get("email")),
+    password: String(data.get("password")),
+    // Missing on a public instance
+    instancePassword: String(data.get("instance-password") ?? ""),
+  };
 }
 
 export default function SignUpForm({
@@ -61,30 +60,41 @@ export default function SignUpForm({
 }) {
   const t = useTranslations("account");
   const router = useRouter();
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-  const [instancePassword, setInstancePassword] = useState("");
+  const formRef = useRef<HTMLFormElement>(null);
+  const [canSubmit, setCanSubmit] = useState(false);
   const [error, setError] = useState<SignUpError | null>(null);
   const [pending, setPending] = useState(false);
   // Blocks a second submit before the re-render, which would try to create
   // the account twice
   const submitting = useRef(false);
 
-  const canSubmit =
-    isValidEmail(email) &&
-    isValidPassword(password) &&
-    (!needsInstancePassword || instancePassword !== "");
+  function isComplete(form: HTMLFormElement) {
+    const { email, password, instancePassword } = readFields(form);
+    return (
+      isValidEmail(email) &&
+      isValidPassword(password) &&
+      (!needsInstancePassword || instancePassword !== "")
+    );
+  }
+
+  // The fields stay uncontrolled and are checked once on load: they may have
+  // been filled in before React was listening
+  useEffect(() => {
+    if (formRef.current) setCanSubmit(isComplete(formRef.current));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const errorField = error && ERROR_FIELDS[error];
   const errorOf = (field: "email" | "password" | "instancePassword") =>
     error && errorField === field ? t(error) : null;
 
-  async function submit() {
-    if (!canSubmit || submitting.current) return;
+  async function submit(form: HTMLFormElement) {
+    if (!isComplete(form) || submitting.current) return;
     submitting.current = true;
     setPending(true);
     setError(null);
 
+    const { email, password, instancePassword } = readFields(form);
     const signUpError = await signUp(email, password, instancePassword);
     if (signUpError) {
       submitting.current = false;
@@ -94,21 +104,25 @@ export default function SignUpForm({
     }
     // Stays blocked: the account exists and the page is about to change
     if (await signIn(email, password)) {
+      router.replace("/login?created");
+    } else {
       router.replace("/");
       router.refresh();
-    } else {
-      router.replace("/login");
     }
   }
 
   return (
     <form
+      ref={formRef}
       method="post"
       className="flex flex-col gap-6"
-      onChange={() => setError(null)}
+      onChange={(e) => {
+        setError(null);
+        setCanSubmit(isComplete(e.currentTarget));
+      }}
       onSubmit={(e) => {
         e.preventDefault();
-        void submit();
+        void submit(e.currentTarget);
       }}
     >
       <div className="flex flex-col gap-[18px]">
@@ -118,8 +132,6 @@ export default function SignUpForm({
           type="email"
           autoComplete="username"
           label={t("email")}
-          value={email}
-          onChange={(e) => setEmail(e.target.value)}
           error={errorOf("email")}
           readOnly={pending}
         />
@@ -131,8 +143,6 @@ export default function SignUpForm({
           hint={t("passwordHint")}
           showLabel={t("showPassword")}
           hideLabel={t("hidePassword")}
-          value={password}
-          onChange={(e) => setPassword(e.target.value)}
           error={errorOf("password")}
           readOnly={pending}
         />
@@ -145,8 +155,6 @@ export default function SignUpForm({
             hint={t("instancePasswordHint")}
             showLabel={t("showInstancePassword")}
             hideLabel={t("hideInstancePassword")}
-            value={instancePassword}
-            onChange={(e) => setInstancePassword(e.target.value)}
             error={errorOf("instancePassword")}
             readOnly={pending}
           />

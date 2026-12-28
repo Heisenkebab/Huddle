@@ -118,6 +118,24 @@ describe("createAccount", () => {
     }
   });
 
+  // Supabase Auth takes at most 72 bytes, and an umlaut has two
+  test.each([
+    ["73 letters", "a".repeat(73)],
+    ["37 umlauts", "ä".repeat(37)],
+  ])("rejects a password that is too long: %s", async (_, password) => {
+    expectTranslatedError(
+      await createAccount(newEmail(), password),
+      "password_too_long",
+    );
+    await expectNoAccountAndNobodySignedIn();
+  });
+
+  test("accepts a password with exactly 72 bytes", async () => {
+    expect(await createAccount(newEmail(), "a".repeat(72))).toMatchObject({
+      success: true,
+    });
+  });
+
   test("confirms the email without sending a mail", async () => {
     const email = newEmail();
 

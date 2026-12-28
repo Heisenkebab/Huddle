@@ -12,16 +12,18 @@ export async function generateMetadata(): Promise<Metadata> {
   return { title: t("signIn") };
 }
 
-export default async function LoginPage() {
+export default async function LoginPage({ searchParams }: PageProps<"/login">) {
   const viewer = await getViewer();
   if (viewer === "account") redirect("/");
 
   const t = await getTranslations("account");
+  // Set by the sign-up form if it couldn't sign in to the new account
+  const created = "created" in (await searchParams);
 
   return (
     <AccountLayout
       title={t("signIn")}
-      subtitle={t("signInSubtitle")}
+      subtitle={t(created ? "accountCreated" : "signInSubtitle")}
       circle="full"
     >
       <div className="flex flex-col gap-2">

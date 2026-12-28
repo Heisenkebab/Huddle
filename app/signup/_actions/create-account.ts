@@ -1,15 +1,18 @@
 "use server";
 
-import { isValidEmail, isValidPassword } from "@/lib/account";
+import {
+  isPasswordTooLong,
+  isValidEmail,
+  isValidPassword,
+} from "@/lib/account";
 import { isInstancePasswordCorrect } from "@/lib/instance-password";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getViewer } from "@/lib/viewer";
 import { ActionResult } from "@/types/action-result";
 
 /**
- * Creates a permanent account; the browser signs in to it afterwards. Goes
- * through the admin client because the before-user-created hook rejects
- * sign-ups from the browser.
+ * Creates a permanent account; the browser signs in to it afterwards. Uses the
+ * admin client because the before-user-created hook rejects browser sign-ups.
  */
 export async function createAccount(
   email: string,
@@ -19,6 +22,9 @@ export async function createAccount(
   if (!isValidEmail(email)) return { success: false, error: "email_invalid" };
   if (!isValidPassword(password)) {
     return { success: false, error: "password_too_short" };
+  }
+  if (isPasswordTooLong(password)) {
+    return { success: false, error: "password_too_long" };
   }
   // Before the duplicate check, so outsiders can't probe for registered emails
   if (!isInstancePasswordCorrect(instancePassword)) {

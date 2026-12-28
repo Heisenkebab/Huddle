@@ -92,6 +92,25 @@ async function expectToggles(
   await expect(field).toHaveAttribute("type", "password");
 }
 
+// The local stack doesn't limit password sign-ins, so answer for it.
+// auth-js only reads `code` when the version header is there
+async function limitSignIns(page: Page) {
+  await page.route("**/auth/v1/token*", (route) =>
+    route.fulfill({
+      status: 429,
+      headers: {
+        "Access-Control-Allow-Origin": "*",
+        "Access-Control-Expose-Headers": "X-Supabase-Api-Version",
+        "X-Supabase-Api-Version": "2024-01-01",
+      },
+      json: {
+        code: "over_request_rate_limit",
+        message: "Request rate limit reached",
+      },
+    }),
+  );
+}
+
 // KAN-104: permanent account with email and password
 test.describe("account", () => {
   let seed: SeededTrip | undefined;
@@ -242,22 +261,8 @@ test.describe("account", () => {
   test("asks to wait when Supabase limits the sign-in attempts", async ({
     page,
   }) => {
-    // The local stack doesn't limit password sign-ins, so answer for it.
-    // auth-js only reads `code` when the version header is there
-    await page.route("**/auth/v1/token*", (route) =>
-      route.fulfill({
-        status: 429,
-        headers: {
-          "Access-Control-Allow-Origin": "*",
-          "Access-Control-Expose-Headers": "X-Supabase-Api-Version",
-          "X-Supabase-Api-Version": "2024-01-01",
-        },
-        json: {
-          code: "over_request_rate_limit",
-          message: "Request rate limit reached",
-        },
-      }),
-    );
+    await page.clock.install();
+    await limitSignIns(page);
     await openSignIn(page);
     await submitSignIn(page, "lena@huddle.test", TEST_PASSWORD);
 
@@ -265,6 +270,43 @@ test.describe("account", () => {
       page.getByText("Too many attempts. Wait a few minutes, then try again."),
     ).toBeVisible();
     await expect(page).toHaveURL("/login");
+
+    // Waiting is enough, without editing a field
+    await expect(button(page, "Sign in")).toBeDisabled();
+    await page.clock.fastForward("01:00");
+    await expect(button(page, "Sign in")).toBeEnabled();
+  });
+
+  test("says that the account exists when signing in to it fails", async ({
+    page,
+  }) => {
+    await limitSignIns(page);
+    await openSignUp(page);
+    await submitSignUp(page, newEmail(), TEST_INSTANCE_PASSWORD);
+
+    await expect(page).toHaveURL(/\/login/);
+    await expect(
+      page.getByText("Your account is ready. Sign in with it now."),
+    ).toBeVisible();
+  });
+
+  test("keeps what was filled in on sign-up before the page is interactive", async ({
+    page,
+  }) => {
+    let release = () => {};
+    const released = new Promise<void>((resolve) => (release = resolve));
+    await page.route("**/_next/static/**/*.js*", async (route) => {
+      await released;
+      await route.continue();
+    });
+    await page.goto("/signup", { waitUntil: "commit" });
+    await emailField(page).fill("lena@huddle.test");
+    await passwordField(page).fill(TEST_PASSWORD);
+    await instancePasswordField(page).fill("anything");
+    release();
+
+    await expect(button(page, "Create account")).toBeEnabled();
+    await expect(emailField(page)).toHaveValue("lena@huddle.test");
   });
 
   test("tells password managers what to fill in on sign-up", async ({

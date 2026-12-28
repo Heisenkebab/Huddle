@@ -2,40 +2,17 @@
 
 import { useTranslations } from "next-intl";
 import { useRouter } from "next/navigation";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import {
   Field,
   PasswordField,
   SubmitArea,
 } from "@/components/account/AccountForm";
-import { createClient } from "@/lib/supabase/client";
+import { signIn, type SignInError } from "@/lib/sign-in";
 
-type SignInError = "invalid_credentials" | "rate_limited" | "sign_in_failed";
-
-/**
- * Signs in from the browser on purpose: Supabase limits attempts per IP
- * address, and through the server all visitors would share a single one.
- */
-async function signIn(
-  email: string,
-  password: string,
-): Promise<SignInError | null> {
-  try {
-    const { error } = await createClient().auth.signInWithPassword({
-      email,
-      password,
-    });
-    if (!error) return null;
-    if (error.code === "invalid_credentials") return "invalid_credentials";
-    if (error.code === "over_request_rate_limit" || error.status === 429) {
-      return "rate_limited";
-    }
-  } catch {
-    // Same message as for any other failure
-  }
-  return "sign_in_failed";
-}
+// Supabase allows new attempts gradually, so there is no exact time to wait for
+const RATE_LIMIT_PAUSE_MS = 60_000;
 
 export default function SignInForm() {
   const t = useTranslations("account");
@@ -46,6 +23,12 @@ export default function SignInForm() {
   const submitting = useRef(false);
 
   const wrongCredentials = error === "invalid_credentials";
+
+  useEffect(() => {
+    if (error !== "rate_limited") return;
+    const timer = setTimeout(() => setError(null), RATE_LIMIT_PAUSE_MS);
+    return () => clearTimeout(timer);
+  }, [error]);
 
   // The fields stay uncontrolled: browsers can autofill them on load without
   // an event React would see

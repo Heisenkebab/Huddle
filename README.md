@@ -68,7 +68,7 @@ INSTANCE_PASSWORD=your-instance-password   # optional
 
 `SUPABASE_SECRET_KEY` lets the server create accounts. It bypasses all access rules, so never give it a `NEXT_PUBLIC_` prefix. `INSTANCE_PASSWORD` is asked for when someone creates an account. Without it, anyone who can reach the server can create one. Signing in and joining through an invite link never need it.
 
-Supabase limits sign-ins per IP address. On a hosted project, you set the limit under **Authentication → Rate Limits**.
+A hosted Supabase project limits sign-ins per IP address. You set the limit under **Authentication → Rate Limits**. The local stack doesn't limit them, so don't expose it to the internet.
 
 ### 4. Run the dev server
 
