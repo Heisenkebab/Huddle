@@ -59,10 +59,16 @@ Create a `.env.local` file in the project root. Git ignores it, so every develop
 ```bash
 NEXT_PUBLIC_SUPABASE_URL=your-project-url
 NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=your-publishable-key
+SUPABASE_SECRET_KEY=your-secret-key
+INSTANCE_PASSWORD=your-instance-password   # optional
 ```
 
 - **Hosted:** click **Connect** in the Supabase dashboard, or open **Project Settings → API Keys**.
 - **Local:** use the values from `npx supabase status`.
+
+`SUPABASE_SECRET_KEY` lets the server create accounts. It bypasses all access rules, so never give it a `NEXT_PUBLIC_` prefix. `INSTANCE_PASSWORD` is asked for when someone creates an account. Without it, anyone who can reach the server can create one. Signing in and joining through an invite link never need it.
+
+Supabase limits sign-ins per IP address. On a hosted project, you set the limit under **Authentication → Rate Limits**.
 
 ### 4. Run the dev server
 
