@@ -1,9 +1,10 @@
-import { execSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { createClient } from "@supabase/supabase-js";
 
 import { PROFILE_COLORS } from "@/lib/profile";
 import { Database } from "@/types/database.types";
+
+import { env } from "./env";
 
 export const OWNER_NAME = "Owner";
 export const TEST_TRIP = {
@@ -11,32 +12,6 @@ export const TEST_TRIP = {
   start_date: "2026-07-01",
   end_date: "2026-07-08",
 };
-
-// Reads the URL and keys of the running local Supabase stack, like
-// test/integration/global-setup.ts (vitest's inject() isn't available here)
-function supabaseEnv(): Record<string, string> {
-  let output: string;
-  try {
-    output = execSync("npx supabase status -o env", {
-      encoding: "utf8",
-      stdio: ["ignore", "pipe", "ignore"],
-    });
-  } catch {
-    throw new Error(
-      "Local Supabase is not running. Start it with `npx supabase start`.",
-    );
-  }
-
-  return Object.fromEntries(
-    output
-      .split("\n")
-      .map((line) => line.match(/^(\w+)="(.*)"$/))
-      .filter((match) => match !== null)
-      .map(([, key, value]) => [key, value]),
-  );
-}
-
-export const env = supabaseEnv();
 
 // Secret-key client for seeding and cleaning up test data. Bypasses RLS,
 // so only use it for test setup, never to act as the user under test.
@@ -206,6 +181,17 @@ export async function deleteUsers(userIds: string[]) {
   for (const userId of userIds) {
     await admin.auth.admin.deleteUser(userId);
   }
+}
+
+// For accounts created through the UI, where a test only knows the email
+export async function deleteUsersByEmail(emails: string[]) {
+  const { data, error } = await admin.auth.admin.listUsers({ perPage: 1000 });
+  if (error) throw error;
+  await deleteUsers(
+    data.users
+      .filter((user) => user.email && emails.includes(user.email))
+      .map((user) => user.id),
+  );
 }
 
 export function daysFromNow(days: number) {

@@ -1,10 +1,11 @@
 import type { BrowserContext } from "@playwright/test";
 import { createServerClient } from "@supabase/ssr";
 
-import { env, TEST_PASSWORD, TestUser } from "./admin";
+import { TEST_PASSWORD, TestUser } from "./admin";
+import { env } from "./env";
 
 /**
- * Starts the browser signed in as `user`. There is no login page yet, so this
+ * Starts the browser signed in as `user` without going through the login page:
  * signs in with @supabase/ssr in Node and copies the session cookies it writes
  * (name, chunking and encoding exactly as the app expects) into the context.
  */

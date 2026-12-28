@@ -1,5 +1,7 @@
 import { defineConfig, devices } from "@playwright/test";
 
+import { env, TEST_INSTANCE_PASSWORD } from "./e2e/support/env";
+
 const isCI = !!process.env.CI;
 
 export default defineConfig({
@@ -24,5 +26,13 @@ export default defineConfig({
     command: isCI ? "npm run start" : "npm run dev",
     url: "http://localhost:3000",
     reuseExistingServer: !isCI,
+    // The secret key only works with its own stack, so .env must not pick
+    // another URL (in CI `npm run build` has already inlined the public ones)
+    env: {
+      NEXT_PUBLIC_SUPABASE_URL: env.API_URL,
+      NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: env.PUBLISHABLE_KEY,
+      SUPABASE_SECRET_KEY: env.SECRET_KEY,
+      INSTANCE_PASSWORD: TEST_INSTANCE_PASSWORD,
+    },
   },
 });

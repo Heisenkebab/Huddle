@@ -6,9 +6,16 @@ import {
   signedInUser,
 } from "@/test/integration/account";
 import { createAdminClient } from "@/test/integration/admin-client";
-import { cleanUp, TEST_TRIP } from "@/test/integration/fixtures";
+import {
+  cleanUp,
+  createTestInvite,
+  createTestTrip,
+  createTestUser,
+  TEST_TRIP,
+} from "@/test/integration/fixtures";
 import {
   createServerSessionClient,
+  signInAnonymously,
   signInAs,
   signOut,
 } from "@/test/integration/session";
@@ -78,30 +85,55 @@ describe("createAccount", () => {
       success: true,
     });
 
-    signOut();
     await signInAs(email, PASSWORD);
     expect((await signedInUser())?.email).toBe(email);
   });
 
-  test("signs the new user in", async () => {
+  test("leaves signing in to the browser", async () => {
+    expect(await createAccount(newEmail(), PASSWORD)).toMatchObject({
+      success: true,
+    });
+
+    expect(await signedInUser()).toBeNull();
+  });
+
+  test("rejects an anonymous guest, who keeps their session", async () => {
+    const owner = await createTestUser();
+    const tripId = await createTestTrip(owner);
+    const guest = await signInAnonymously(await createTestInvite(tripId));
+
+    try {
+      expectTranslatedError(
+        await createAccount(newEmail(), PASSWORD),
+        "guest_session",
+      );
+
+      expect(await createdUserIds()).toEqual([]);
+      expect(await signedInUser()).toMatchObject({
+        id: guest.userId,
+        is_anonymous: true,
+      });
+    } finally {
+      await cleanUp([tripId], [owner, guest]);
+    }
+  });
+
+  test("confirms the email without sending a mail", async () => {
     const email = newEmail();
 
     await createAccount(email, PASSWORD);
 
-    expect((await signedInUser())?.email).toBe(email);
-  });
-
-  test("confirms the email without sending a mail", async () => {
-    await createAccount(newEmail(), PASSWORD);
-
+    await signInAs(email, PASSWORD);
     expect((await signedInUser())?.email_confirmed_at).toEqual(
       expect.any(String),
     );
   });
 
   test("lets the new user create a trip once they have a profile", async () => {
-    await createAccount(newEmail(), PASSWORD);
+    const email = newEmail();
+    await createAccount(email, PASSWORD);
 
+    await signInAs(email, PASSWORD);
     const user = await signedInUser();
     expect(user).not.toBeNull();
     const client = await createServerSessionClient();
@@ -158,6 +190,7 @@ describe("createAccount", () => {
       success: true,
     });
 
+    await signInAs(email, "12345678");
     expect((await signedInUser())?.email).toBe(email);
   });
 
@@ -166,7 +199,6 @@ describe("createAccount", () => {
 
     await createAccount(email, "  correct horse  ");
 
-    signOut();
     await expect(signInAs(email, "correct horse")).rejects.toMatchObject({
       code: "invalid_credentials",
     });
@@ -188,7 +220,6 @@ describe("createAccount", () => {
       await createAccount(email, PASSWORD);
       const firstAccount = await createdUserIds();
       expect(firstAccount).toHaveLength(1);
-      signOut();
 
       expectTranslatedError(
         await createAccount(respell(email), "another password"),
@@ -239,6 +270,7 @@ describe("createAccount", () => {
         await createAccount(email, PASSWORD, INSTANCE_PASSWORD),
       ).toMatchObject({ success: true });
 
+      await signInAs(email, PASSWORD);
       expect((await signedInUser())?.email).toBe(email);
     });
   });
@@ -250,6 +282,7 @@ describe("createAccount", () => {
       success: true,
     });
 
+    await signInAs(email, PASSWORD);
     expect((await signedInUser())?.email).toBe(email);
   });
 });
