@@ -70,20 +70,22 @@ export default function SignUpForm({
   // the account twice
   const submitting = useRef(false);
 
-  function isComplete(form: HTMLFormElement) {
+  function validate(form: HTMLFormElement) {
     const { email, password, instancePassword } = readFields(form);
-    return (
+    const passwordError = checkPassword(password);
+    // The hint already says how long it has to be, so no error while typing
+    setError(passwordError === "password_too_short" ? null : passwordError);
+    setCanSubmit(
       isValidEmail(email) &&
-      // The other password errors are explained on submit
-      checkPassword(password) !== "password_too_short" &&
-      (!needsInstancePassword || instancePassword !== "")
+        !passwordError &&
+        (!needsInstancePassword || instancePassword !== ""),
     );
   }
 
   // The fields stay uncontrolled and are checked once on load: they may have
   // been filled in before React was listening
   useEffect(() => {
-    if (formRef.current) setCanSubmit(isComplete(formRef.current));
+    if (formRef.current) validate(formRef.current);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -92,7 +94,7 @@ export default function SignUpForm({
     error && errorField === field ? t(error) : null;
 
   async function submit(form: HTMLFormElement) {
-    if (!isComplete(form) || submitting.current) return;
+    if (!canSubmit || submitting.current) return;
     submitting.current = true;
     setPending(true);
     setError(null);
@@ -119,10 +121,7 @@ export default function SignUpForm({
       ref={formRef}
       method="post"
       className="flex flex-col gap-6"
-      onChange={(e) => {
-        setError(null);
-        setCanSubmit(isComplete(e.currentTarget));
-      }}
+      onChange={(e) => validate(e.currentTarget)}
       onSubmit={(e) => {
         e.preventDefault();
         void submit(e.currentTarget);

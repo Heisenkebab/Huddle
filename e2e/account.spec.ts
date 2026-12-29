@@ -226,17 +226,31 @@ test.describe("account", () => {
     await expect(submit).toBeDisabled();
   });
 
-  test("shows on the password field which characters are missing", async ({
+  test("explains an unsuitable password while typing and keeps Create account disabled", async ({
     page,
   }) => {
+    const submit = button(page, "Create account");
     await openSignUp(page);
     await fillSignUp(page, "lena@huddle.test");
-    await passwordField(page).fill("password123");
-    await button(page, "Create account").click();
 
-    await expectFieldError(passwordField(page), /uppercase.*symbol/);
-    await expect(page.locator("[aria-invalid=true]")).toHaveCount(1);
-    await expect(page).toHaveURL("/signup");
+    for (const [password, message] of [
+      ["password123", /uppercase.*symbol/],
+      ["Passw0rd !", /can't contain spaces/],
+      ["Aa1!".padEnd(73, "a"), /too long/],
+    ] as const) {
+      await passwordField(page).fill(password);
+      await expectFieldError(passwordField(page), message);
+      await expect(submit).toBeDisabled();
+    }
+
+    // Too short: the hint says so already, so no error while still typing
+    await passwordField(page).fill("Pass");
+    await expect(page.locator("[aria-invalid=true]")).toHaveCount(0);
+    await expect(submit).toBeDisabled();
+
+    await passwordField(page).fill("Passw0r!");
+    await expect(page.locator("[aria-invalid=true]")).toHaveCount(0);
+    await expect(submit).toBeEnabled();
   });
 
   test("shows on the email field that the email is taken, ignoring case", async ({
